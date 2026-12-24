@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="10">
+<meta name="ui-build" content="11">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -47,8 +47,8 @@ article{transition:background-color .25s}
 .find input,.find select{border-color:transparent}
 /* The two sections, as a pair of street signs: the one you are on is the lit, white one. */
 .kinds{display:flex;gap:10px;margin-bottom:10px}
-.kinds button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;padding:6px 4px;border:0;border-radius:8px;background:var(--enamel-deep);color:#fff;font:700 23px/1.15 var(--sign);box-shadow:inset 0 0 0 2px var(--enamel-deep),inset 0 0 0 3px rgba(255,255,255,.45)}
-.kinds small{font:400 13px/1.2 Roboto,system-ui,sans-serif}
+.kinds button{display:flex;align-items:baseline;justify-content:center;gap:8px;min-height:56px;padding:8px;border:0;border-radius:8px;background:var(--enamel-deep);color:#fff;font:700 28px/1.2 var(--sign);box-shadow:inset 0 0 0 2px var(--enamel-deep),inset 0 0 0 3px rgba(255,255,255,.45)}
+.kinds small{font:400 15px/1 Roboto,system-ui,sans-serif}
 #credit{margin:0;padding:0 16px 12px;font-size:13px;text-align:center}
 #credit a{color:var(--link)}
 .kinds button[aria-pressed=true]{background:#fff;color:#143a7a;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #143a7a}
@@ -99,7 +99,6 @@ article{scroll-margin-top:190px}
   <div class="kinds" role="group" aria-label="Mục">
     <button data-kind="an" aria-pressed="true">Ăn <small></small></button>
     <button data-kind="cafe" aria-pressed="false">Cafe <small></small></button>
-    <button data-kind="mo" aria-pressed="false">Khám phá <small></small></button>
   </div>
   <input id="q" type="search" placeholder="Tìm tên quán, món, đường..." aria-label="Tìm quán">
   <div class="row"><select id="area" aria-label="Khu vực"></select><select id="tag" aria-label="Loại món"></select></div>
@@ -108,7 +107,7 @@ article{scroll-margin-top:190px}
 <div class="sum"><p id="count" role="status">Đang tải...</p><button id="random">Chọn ngẫu nhiên</button></div>
 <a id="newApk" hidden href="https://github.com/Manh2806/an-gi-day/releases/latest/download/AnGiDay.apk" target="_blank" rel="noopener">Có bản app mới, bấm để tải APK</a>
 <button id="newUi" hidden>Có phiên bản mới, bấm để dùng</button>
-<p id="credit" hidden>Quán chưa được lưu, lấy từ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© người đóng góp OpenStreetMap</a></p>
+<p id="credit" hidden>Quán bạn đã lưu xếp trước, sau đó là quán từ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© người đóng góp OpenStreetMap</a></p>
 <main id="list"></main>
 <button id="more" hidden>Xem thêm</button>
 </div>
@@ -117,10 +116,14 @@ article{scroll-margin-top:190px}
 const $ = id => document.getElementById(id);
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 let items = [], found = [], shown = 0, updated = '';
-let kind = ['cafe', 'mo'].includes(localStorage.getItem('kind')) ? localStorage.getItem('kind') : 'an';
-// "Khám phá": places from OpenStreetMap, kept apart from the saved ones and fetched when first opened.
-let others = [], othersUpdated = '', asked = false;
-const listOf = k => k === 'mo' ? others : items.filter(x => isKind(x, k));
+let kind = localStorage.getItem('kind') === 'cafe' ? 'cafe' : 'an';
+// Places from OpenStreetMap follow the saved ones in both sections.
+let others = [], asked = false;
+const sameAs = x => plain(x.name) + '|' + x.area;
+const listOf = k => {
+  const saved = items.filter(x => isKind(x, k)), have = new Set(saved.map(sameAs));
+  return saved.concat(others.filter(x => isKind(x, k) && !have.has(sameAs(x))));
+};
 const CAFE = 'Cafe / Đồ uống';
 // A place that serves both food and drinks appears under both.
 const isKind = (x, k) => k === 'cafe' ? x.tags.includes(CAFE) : !x.tags.includes(CAFE) || x.tags.some(t => t !== CAFE);
@@ -213,6 +216,7 @@ function card(x) {
   act.append(btn('Sao, đánh giá', placeUrl(x)));
   if (x.link.startsWith('https://')) act.append(btn(x.link.includes('threads.com') ? 'Threads' : 'TikTok', x.link));
   if (x.hours) top.append(el('p', 'Giờ mở cửa: ' + x.hours, 'note'));
+  if (x.ll) top.append(el('p', 'Từ OpenStreetMap', 'note'));
   c.append(top, act);
   if (x.ll) return c; // no video or photos to open
   expandable(c, top, act, 'Ảnh món', box => {
@@ -246,7 +250,7 @@ function show(list) {
   found = list; shown = 0;
   if (closeOpen) closeOpen();
   $('list').replaceChildren();
-  $('count').textContent = list.length + ' quán, cập nhật ' + (kind === 'mo' ? othersUpdated || '...' : updated);
+  $('count').textContent = list.length + ' quán, cập nhật ' + updated;
   page();
 }
 function filter() {
@@ -290,11 +294,10 @@ function use(d) {
 // Counts and drop-down choices follow the section you are on.
 function scope() {
   const mine = listOf(kind);
-  $('credit').hidden = kind !== 'mo';
-  if (kind === 'mo') $('mine').value = '';
+  $('credit').hidden = !others.length;
   document.querySelectorAll('.kinds button').forEach(b => {
     b.setAttribute('aria-pressed', b.dataset.kind === kind);
-    b.querySelector('small').textContent = b.dataset.kind === 'mo' ? others.length || 'mở' : listOf(b.dataset.kind).length;
+    b.querySelector('small').textContent = listOf(b.dataset.kind).length;
   });
   options($('area'), 'Mọi khu vực', mine.map(x => x.area));
   options($('tag'), 'Mọi loại món', mine.flatMap(x => x.tags).filter(t => t !== CAFE));
@@ -311,12 +314,11 @@ document.querySelectorAll('.kinds button').forEach(b => b.onclick = () => {
   scope();
   scrollTo(0, 0);
   arrive();
-  if (kind === 'mo') loadOthers();
 });
 function useOthers(d) {
   if (!Array.isArray(d.items) || !d.items.length) throw new Error('bad data');
-  others = d.items; othersUpdated = d.updated;
-  if (kind === 'mo') scope();
+  others = d.items;
+  scope();
 }
 async function loadOthers() {
   if (!others.length) {
@@ -329,8 +331,7 @@ async function loadOthers() {
     if (JSON.stringify(d.items) !== JSON.stringify(others)) useOthers(d);
     try { localStorage.setItem('osm', JSON.stringify(d)); } catch (e) {}
   } catch (e) {
-    asked = false;
-    if (kind === 'mo' && !others.length) $('count').textContent = 'Chưa tải được. Kiểm tra mạng rồi bấm Cập nhật.';
+    asked = false; // offline: the saved places still show, try again on the next update
   }
 }
 let current = '';
@@ -375,14 +376,14 @@ async function start() {
 }
 ['q', 'area', 'tag', 'mine'].forEach(id => $(id).addEventListener('input', () => { draw++; filter(); scrollTo(0, 0); if (id !== 'q') arrive(); }));
 $('more').onclick = page;
-$('reload').onclick = async () => { await load(true); if (kind === 'mo') { asked = false; await loadOthers(); } checkUi(true); };
+$('reload').onclick = async () => { await load(true); asked = false; await loadOthers(); checkUi(true); };
 $('newUi').onclick = () => location.reload();
 // The draw: names flick past, slow down, and the address plate swings like a sign just hung up.
 let draw = 0;
 $('random').onclick = async () => {
   filter();
   if (!found.length) return;
-  const pool = found, my = ++draw, any = () => pool[Math.floor(Math.random() * pool.length)];
+  const saved = found.filter(x => !x.ll), pool = saved.length ? saved : found, my = ++draw, any = () => pool[Math.floor(Math.random() * pool.length)];
   scrollTo({top: 0, behavior: calm.matches ? 'auto' : 'smooth'});
   if (!calm.matches && pool.length > 1) {
     const c = el('article', ''), name = el('h2', ''), dish = el('p', '');
@@ -403,7 +404,7 @@ $('random').onclick = async () => {
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(false); checkUi(false); } });
 ['gkey', 'usage', 'placeIds', 'demoKey', 'starUse'].forEach(k => localStorage.removeItem(k)); // from older versions
-start().then(() => { if (kind === 'mo') loadOthers(); });
+start().then(loadOthers);
 checkUi(false);
 </script>
 </body>

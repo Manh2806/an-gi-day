@@ -1,6 +1,7 @@
 """Hanoi eateries from OpenStreetMap (ODbL, credit required) -> app/osm.json."""
 import datetime
 import json
+import re
 import unicodedata
 import urllib.parse
 import urllib.request
@@ -10,6 +11,21 @@ OUT = Path(__file__).resolve().parent / 'app' / 'osm.json'
 QUERY = ('[out:json][timeout:120];area["ISO3166-2"="VN-HN"]->.a;'
          'nwr["amenity"~"^(restaurant|cafe|fast_food)$"]["name"](area.a);out center tags;')
 TYPES = {'restaurant': 'Quán ăn', 'cafe': 'Cafe', 'fast_food': 'Đồ ăn nhanh'}
+# The app's own categories and area names, so both sources share one set of filters.
+WORDS = {'Phở': r'phở', 'Bún': r'bún', 'Cơm': r'cơm', 'Lẩu': r'lẩu', 'Nướng': r'nướng|bbq', 'Cháo': r'cháo',
+         'Xôi': r'xôi', 'Mỳ / Miến': r'mỳ|mì|miến|ramen', 'Ốc / Hải sản': r'ốc|hải sản', 'Đồ chay': r'chay'}
+BY_CUISINE = {'korean': 'Đồ Hàn', 'japanese': 'Đồ Nhật', 'sushi': 'Đồ Nhật', 'thai': 'Đồ Thái', 'chinese': 'Đồ Trung',
+              'vegetarian': 'Đồ chay', 'pizza': 'Đồ Âu / Pizza', 'seafood': 'Ốc / Hải sản', 'barbecue': 'Nướng'}
+RENAME = {'Hoàn Kiếm': 'Hoàn Kiếm / Phố cổ', 'Nam Từ Liêm': 'Nam Từ Liêm / Mỹ Đình', 'Hoài Đức': 'Hoài Đức / Smart City'}
+
+
+def tags_of(name, cuisine, amenity):
+    if amenity == 'cafe':
+        return ['Cafe / Đồ uống']
+    low = unicodedata.normalize('NFC', name.lower())
+    found = [tag for tag, words in WORDS.items() if re.search(rf'\b(?:{words})\b', low)]
+    found += [BY_CUISINE[c] for c in cuisine if c in BY_CUISINE]
+    return list(dict.fromkeys(found)) or [TYPES[amenity]]
 CUISINE = {'vietnamese': 'món Việt', 'coffee_shop': 'cà phê', 'pizza': 'pizza', 'japanese': 'đồ Nhật',
            'korean': 'đồ Hàn', 'chinese': 'đồ Trung', 'thai': 'đồ Thái', 'italian': 'đồ Ý', 'indian': 'đồ Ấn',
            'french': 'đồ Pháp', 'seafood': 'hải sản', 'noodle': 'bún, mỳ, phở', 'burger': 'burger',
@@ -44,7 +60,7 @@ def build(elements):
         kind = TYPES[t['amenity']]
         items.append({'name': t['name'].strip(), 'dish': ', '.join([kind, *food]),
                       'area': area_of(t), 'addr': street if t.get('addr:street') else '',
-                      'll': f"{at['lat']:.6f},{at['lon']:.6f}", 'tags': [kind], 'link': '',
+                      'll': f"{at['lat']:.6f},{at['lon']:.6f}", 'tags': tags_of(t['name'], t.get('cuisine', '').split(';'), t['amenity']), 'link': '',
                       'hours': t.get('opening_hours', '')})
     # most places carry no district: borrow it from the closest one that does, within about 700 m
     known = [(*map(float, x['ll'].split(',')), x['area']) for x in items if x['area'] != 'Chưa rõ']
@@ -54,6 +70,8 @@ def build(elements):
             d, area = min(((lat - a) ** 2 + ((lon - b) * 0.93) ** 2, c) for a, b, c in known)
             if d < 0.0063 ** 2:
                 x['area'] = area
+    for x in items:
+        x['area'] = RENAME.get(x['area'], x['area'])
     # places with an address first, then by name
     return sorted(items, key=lambda x: (not x['addr'], plain(x['name']), x['ll']))
 
