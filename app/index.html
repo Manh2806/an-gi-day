@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c0392b">
+<meta name="robots" content="noindex">
+<title>Ăn gì đây</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f6f4f1;--card:#fff;--text:#1d1b19;--mute:#6d6762;--line:#e4dfd9;--red:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#151413;--card:#211f1d;--text:#f1eeea;--mute:#a9a29b;--line:#36322e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif}
+header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 12px 10px;z-index:1}
+h1{margin:0 0 8px;font-size:20px;color:var(--red)}
+input,select,button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-width:0}
+.row{display:flex;gap:8px;margin-top:8px}
+#count{margin:8px 0 0;font-size:13px;color:var(--mute)}
+main{padding:12px;max-width:700px;margin:auto}
+article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+h2{margin:0;font-size:17px}
+p{margin:4px 0;color:var(--mute);font-size:14px}
+.price{color:var(--red);font-weight:600}
+.act{display:flex;gap:8px;margin-top:8px}
+.act a{flex:1;text-align:center;padding:9px;border-radius:9px;border:1px solid var(--red);color:var(--red);text-decoration:none;font-size:14px}
+.act a:first-child{background:var(--red);color:#fff}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ăn gì đây</h1>
+  <input id="q" type="search" placeholder="Tìm tên quán, món, đường...">
+  <div class="row"><select id="area" aria-label="Khu vực"></select><select id="tag" aria-label="Loại món"></select></div>
+  <div class="row"><button id="random">Chọn ngẫu nhiên</button><button id="reload">Cập nhật</button></div>
+  <p id="count">Đang tải...</p>
+</header>
+<main id="list"></main>
+<button id="more" hidden>Xem thêm</button>
+<script>
+const $ = id => document.getElementById(id);
+const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+let items = [], found = [], shown = 0, updated = '';
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function btn(label, href) {
+  const a = el('a', label);
+  a.href = href; a.target = '_blank'; a.rel = 'noopener';
+  return a;
+}
+function card(x) {
+  const c = el('article', '');
+  c.append(el('h2', x.name), el('p', x.dish));
+  c.append(el('p', (x.addr || 'Chưa có địa chỉ') + ' · ' + x.area));
+  if (x.price) c.append(el('p', x.price, 'price'));
+  if (x.note) c.append(el('p', 'Địa chỉ: ' + x.note));
+  const act = el('div', '', 'act');
+  act.append(btn('Chỉ đường', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((x.name + ' ' + x.addr + ' Hà Nội').trim())));
+  if (x.link.startsWith('https://')) act.append(btn('Xem video', x.link));
+  c.append(act);
+  return c;
+}
+function page() {
+  found.slice(shown, shown + 40).forEach(x => $('list').append(card(x)));
+  shown += 40;
+  $('more').hidden = shown >= found.length;
+}
+function show(list) {
+  found = list; shown = 0;
+  $('list').replaceChildren();
+  $('count').textContent = list.length + ' quán · dữ liệu ngày ' + updated;
+  page();
+}
+function filter() {
+  const q = plain($('q').value.trim()), a = $('area').value, t = $('tag').value;
+  show(items.filter(x => (!a || x.area === a) && (!t || x.tags.includes(t)) &&
+    (!q || plain(x.name + ' ' + x.dish + ' ' + x.addr).includes(q))));
+}
+function options(sel, label, values) {
+  const old = sel.value;
+  sel.replaceChildren(new Option(label, ''), ...[...new Set(values)].sort((a, b) => a.localeCompare(b, 'vi')).map(v => new Option(v)));
+  sel.value = old;
+}
+const REMOTE = 'https://raw.githubusercontent.com/Manh2806/an-gi-day/main/app/data.json';
+async function getJson(url) {
+  const r = await fetch(url, {cache: 'no-store'});
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json();
+  if (!Array.isArray(d.items) || !d.items.length) throw new Error('bad data');
+  return d;
+}
+function use(d) {
+  items = d.items; updated = d.updated;
+  options($('area'), 'Mọi khu vực', items.map(x => x.area));
+  options($('tag'), 'Mọi loại món', items.flatMap(x => x.tags));
+  filter();
+}
+let current = '';
+async function load(manual) {
+  if (manual) $('count').textContent = 'Đang cập nhật...';
+  try {
+    const d = await getJson(REMOTE + '?t=' + Date.now()), text = JSON.stringify(d);
+    if (text !== current) {
+      use(d); current = text;
+      try { localStorage.setItem('data', text); } catch (e) {}
+    }
+    if (manual) $('count').textContent = 'Đã là bản mới nhất · ' + items.length + ' quán · ngày ' + updated;
+  } catch (e) {
+    $('count').textContent = 'Chưa cập nhật được, đang dùng dữ liệu ngày ' + updated;
+  }
+}
+// Show the saved (or bundled) list at once, then refresh from the network.
+async function start() {
+  try {
+    current = localStorage.getItem('data') || '';
+    use(current ? JSON.parse(current) : await getJson('data.json'));
+  } catch (e) { current = ''; }
+  load(false);
+}
+['q', 'area', 'tag'].forEach(id => $(id).addEventListener('input', filter));
+$('more').onclick = page;
+$('reload').onclick = () => load(true);
+$('random').onclick = () => {
+  filter();
+  if (found.length) show([found[Math.floor(Math.random() * found.length)]]);
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false); });
+start();
+</script>
+</body>
+</html>

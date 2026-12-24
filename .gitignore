@@ -1,0 +1,12 @@
+*
+!.gitignore
+!/export.py
+!/cap-nhat.bat
+!/app/
+!/app/**
+!/android/
+!/android/**
+!/.github/
+!/.github/**
+build/
+.gradle/
