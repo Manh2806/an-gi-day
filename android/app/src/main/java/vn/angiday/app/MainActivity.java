@@ -43,6 +43,8 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (HOST.equals(r.getUrl().getHost())) return false;
                 if (!"https".equals(r.getUrl().getScheme())) return true;
+                // the embedded TikTok player navigates inside its own frame
+                if (!r.isForMainFrame()) return false;
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl()));
                 } catch (ActivityNotFoundException e) {

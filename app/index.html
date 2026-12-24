@@ -28,10 +28,15 @@ p{margin:4px 0;color:var(--mute);font-size:14px}
 .act{flex-wrap:wrap}
 .act a{flex:1 1 30%}
 .tabs button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
-.place{display:block;color:inherit;text-decoration:none}
+.place{display:block;border:0;padding:0;background:none;border-radius:0;text-align:left}
+.hint{color:var(--red);font-size:13px}
+.detail iframe{display:block;width:100%;max-width:340px;height:min(600px,75vh);margin:10px auto 0;border:0;border-radius:12px;background:#000}
+.photos{display:flex;gap:8px;overflow-x:auto;margin-top:8px}
+.photos figure{margin:0;flex:0 0 75%}
+.photos img{display:block;width:100%;height:220px;object-fit:cover;border-radius:10px}
+.photos figcaption{font-size:12px;color:var(--mute);margin-top:4px}
 .star{color:var(--text);font-weight:600}
 .star small{font-weight:400;color:var(--mute)}
-.rate{margin-top:8px;padding:8px}
 #setup{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px}
 #setup button{margin-top:8px}
 [hidden]{display:none!important}
@@ -84,42 +89,80 @@ function googleLinks(p) {
   if (/^https?:/.test(p.websiteUri)) out.push(btn('Web quán', p.websiteUri.replace(/^http:/, 'https:')));
   return out;
 }
+// Tapping a card opens its details; only one stays open so only one player runs.
+let closeOpen = null;
+function expandable(c, top, fill) {
+  const hint = el('p', 'Bấm để xem ảnh món', 'hint');
+  top.append(hint);
+  top.setAttribute('aria-expanded', 'false');
+  top.onclick = () => {
+    const wasOpen = top.getAttribute('aria-expanded') === 'true';
+    if (closeOpen) closeOpen();
+    if (wasOpen) return;
+    const box = el('div', '', 'detail');
+    c.append(box);
+    top.setAttribute('aria-expanded', 'true'); hint.textContent = 'Bấm để thu gọn';
+    closeOpen = () => {
+      box.remove(); closeOpen = null;
+      top.setAttribute('aria-expanded', 'false'); hint.textContent = 'Bấm để xem ảnh món';
+    };
+    fill(box);
+  };
+}
+async function photos(p, box) {
+  const strip = el('div', '', 'photos');
+  box.append(strip);
+  for (const ph of (p.photos || []).slice(0, 3)) {
+    if (!box.isConnected) return;
+    try {
+      const m = await google(ph.name + '/media?maxWidthPx=800&skipHttpRedirect=true', '', null, 'photos');
+      const f = el('figure', ''), img = el('img', ''), who = (ph.authorAttributions || [])[0];
+      img.src = m.photoUri; img.alt = 'Ảnh ' + p.displayName.text;
+      f.append(img, el('figcaption', 'Ảnh: ' + (who ? who.displayName + ' · ' : '') + 'Google Maps'));
+      strip.append(f);
+    } catch (e) { box.append(el('p', e.message)); return; }
+  }
+}
 function card(x) {
   if (x.google) return googleCard(x.google);
-  const c = el('article', ''), q = queryOf(x), id = placeIds[q];
-  const top = btn('', mapsUrl(q, id));
-  top.className = 'place';
+  const c = el('article', ''), q = queryOf(x), top = el('button', '', 'place');
   top.append(el('h2', x.name), el('p', x.dish), el('p', (x.addr || 'Chưa có địa chỉ') + ' · ' + x.area));
   if (x.price) top.append(el('p', x.price, 'price'));
   if (x.note) top.append(el('p', 'Địa chỉ: ' + x.note));
-  const act = el('div', '', 'act'), go = btn('Mở Google Maps', mapsUrl(q, id));
+  const act = el('div', '', 'act'), go = btn('Mở Google Maps', mapsUrl(q, placeIds[q]));
   act.append(go);
-  if (x.link.startsWith('https://')) act.append(btn('Xem video', x.link));
+  if (x.link.startsWith('https://')) act.append(btn('Mở TikTok', x.link));
   c.append(top, act);
-  // Generic entries ("xem video") have no real name to look up.
-  if (apiKey && x.addr && !/\(xem /.test(x.name)) {
-    const b = el('button', 'Xem sao và menu trên Google', 'rate');
-    b.onclick = async () => {
-      b.disabled = true; b.textContent = 'Đang hỏi Google...';
-      try {
-        const p = await lookup(q);
-        const d = el('div', '');
-        d.append(stars(p), el('p', 'Google tìm thấy: ' + p.displayName.text + ', ' + p.formattedAddress));
-        b.replaceWith(d);
-        top.href = go.href = mapsUrl(p.displayName.text, p.id);
-        act.append(...googleLinks(p));
-      } catch (e) { b.disabled = false; b.textContent = e.message + ' Bấm để thử lại.'; }
-    };
-    c.append(b);
-  }
+  expandable(c, top, async box => {
+    // Generic entries ("xem video") have no real name to look up.
+    if (apiKey && x.addr && !/\(xem /.test(x.name)) {
+      const g = el('div', '');
+      g.append(el('p', 'Đang hỏi Google...'));
+      box.append(g);
+      lookup(q).then(p => {
+        const links = el('div', '', 'act');
+        links.append(...googleLinks(p));
+        g.replaceChildren(stars(p), el('p', 'Google tìm thấy: ' + p.displayName.text + ', ' + p.formattedAddress), links);
+        go.href = mapsUrl(p.displayName.text, p.id);
+        return photos(p, g);
+      }).catch(e => g.replaceChildren(el('p', e.message)));
+    }
+    const id = (x.link.match(/\/(?:video|photo)\/(\d+)/) || [])[1];
+    if (id) {
+      const f = el('iframe', '');
+      f.src = 'https://www.tiktok.com/player/v1/' + id + '?autoplay=0&rel=0&description=1';
+      f.title = 'Video ' + x.name; f.allow = 'fullscreen; encrypted-media';
+      box.append(f);
+    }
+  });
   return c;
 }
 function googleCard(p) {
-  const c = el('article', ''), top = btn('', mapsUrl(p.displayName.text, p.id)), act = el('div', '', 'act');
-  top.className = 'place';
+  const c = el('article', ''), top = el('button', '', 'place'), act = el('div', '', 'act');
   top.append(el('h2', p.displayName.text), stars(p), el('p', p.formattedAddress || ''));
   act.append(btn('Mở Google Maps', mapsUrl(p.displayName.text, p.id)), ...googleLinks(p));
   c.append(top, act);
+  expandable(c, top, box => p.photos && p.photos.length ? photos(p, box) : box.append(el('p', 'Quán này chưa có ảnh.')));
   return c;
 }
 
@@ -132,19 +175,19 @@ let apiKey = store.get('gkey', ''), placeIds = store.get('placeIds', {});
 const LIMIT = 900; // per kind and month, below Google's 1000 free Enterprise calls
 function quota() {
   const month = new Date().toISOString().slice(0, 7), u = store.get('usage', {});
-  return u.month === month ? u : {month, search: 0, details: 0};
+  return u.month === month ? u : {month, search: 0, details: 0, photos: 0};
 }
 async function google(path, mask, body, kind) {
   if (kind) {
     const u = quota();
     if (u[kind] >= LIMIT) throw new Error('Đã hết ' + LIMIT + ' lượt miễn phí tháng này.');
-    u[kind]++; store.set('usage', u);
+    u[kind] = (u[kind] || 0) + 1; store.set('usage', u);
   }
   let r;
   try {
     r = await fetch('https://places.googleapis.com/v1/' + path, {
       method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
-      headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': mask,
+      headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey, ...(mask && {'X-Goog-FieldMask': mask}),
         'X-Android-Package': 'vn.angiday.app', 'X-Android-Cert': '8AF570D7B32F3ECF58A5ADEE4D546CF5180E37A2'}
     });
   } catch (e) { throw new Error('Không có mạng.'); }
@@ -153,7 +196,7 @@ async function google(path, mask, body, kind) {
   if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error('Google từ chối API key (lỗi ' + r.status + ').');
   throw new Error('Google báo lỗi ' + r.status + '.');
 }
-const FIELDS = ['id', 'displayName', 'formattedAddress', 'rating', 'userRatingCount', 'websiteUri', 'googleMapsLinks.photosUri'];
+const FIELDS = ['id', 'displayName', 'formattedAddress', 'rating', 'userRatingCount', 'websiteUri', 'googleMapsLinks.photosUri', 'photos'];
 const HANOI = {circle: {center: {latitude: 21.0285, longitude: 105.8342}, radius: 25000}};
 async function lookup(q) {
   if (!placeIds[q]) {
@@ -209,6 +252,7 @@ function page() {
 }
 function show(list) {
   found = list; shown = 0;
+  closeOpen = null;
   $('list').replaceChildren();
   $('count').textContent = mode === 'maps'
     ? list.length + ' quán từ 3 sao, từ 10 lượt đánh giá · Google Maps'
