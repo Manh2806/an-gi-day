@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="7">
+<meta name="ui-build" content="8">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -239,6 +239,16 @@ function options(sel, label, values) {
   sel.value = old;
 }
 const REMOTE = 'https://raw.githubusercontent.com/Manh2806/an-gi-day/main/app/data.json';
+// A branch address on raw.githubusercontent can be 5 minutes old; a commit address never is.
+async function newestData() {
+  try {
+    const r = await fetch('https://api.github.com/repos/Manh2806/an-gi-day/commits/main',
+      {cache: 'no-store', headers: {Accept: 'application/vnd.github.sha'}});
+    const sha = r.ok ? (await r.text()).trim() : '';
+    if (/^[0-9a-f]{40}$/.test(sha)) return REMOTE.replace('/main/', '/' + sha + '/');
+  } catch (e) {}
+  return REMOTE + '?t=' + Date.now(); // GitHub limits how often this can be asked
+}
 async function getJson(url) {
   const r = await fetch(url, {cache: 'no-store'});
   if (!r.ok) throw new Error(r.status);
@@ -258,7 +268,7 @@ let current = '';
 async function load(manual) {
   if (manual) $('count').textContent = 'Đang cập nhật...';
   try {
-    const d = await getJson(REMOTE + '?t=' + Date.now()), text = JSON.stringify(d);
+    const d = await getJson(await newestData()), text = JSON.stringify(d);
     if (text !== current) {
       use(d); current = text;
       try { localStorage.setItem('data', text); } catch (e) {}
