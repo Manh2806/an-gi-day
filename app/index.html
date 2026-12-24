@@ -53,10 +53,25 @@ p{margin:4px 0;color:var(--mute);font-size:15px}
 #setup{background:var(--sheet);padding:16px;max-width:700px;margin:auto}
 #setup button{margin-top:8px;background:var(--enamel);border-color:var(--enamel);color:#fff}
 #more{display:block;width:calc(100% - 32px);max-width:668px;margin:8px auto 24px;color:var(--link)}
+article{scroll-margin-top:124px}
+#pane{display:none}
+/* Unfolded: two equal halves, so the hinge falls on the gap between list and photos. */
+@media (min-width:600px){
+  body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+  #pane{display:block;position:sticky;top:0;height:100vh;overflow-y:auto;padding:20px 24px;background:var(--sheet);border-left:1px solid var(--line)}
+  #pane .detail iframe{max-width:420px;height:min(740px,calc(100vh - 150px))}
+  #pane h2{font-size:26px}
+  .empty{display:flex;margin:0;height:100%;align-items:center;justify-content:center;text-align:center}
+  .empty:not(:only-child){display:none}
+  article:has([aria-expanded=true]){background:var(--tint)}
+}
+/* Flip cover screens and landscape phones: too short to pin the search box. */
+@media (max-height:480px){.find{position:static}article{scroll-margin-top:0}}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
+<div id="left">
 <header class="top">
   <div class="title"><h1>Ăn gì đây</h1><button id="reload">Cập nhật</button></div>
   <div class="tabs"><button id="tabSaved" aria-pressed="true">Đã lưu</button><button id="tabMaps" aria-pressed="false">Google Maps</button></div>
@@ -74,6 +89,8 @@ p{margin:4px 0;color:var(--mute);font-size:15px}
 </section>
 <main id="list"></main>
 <button id="more" hidden>Xem thêm</button>
+</div>
+<aside id="pane" aria-label="Chi tiết quán"><p class="empty">Chọn một quán bên trái để xem ảnh món.</p></aside>
 <script>
 const $ = id => document.getElementById(id);
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
@@ -105,7 +122,9 @@ function googleLinks(p) {
   return out;
 }
 // Tapping a card opens its details; only one stays open so only one player runs.
-let closeOpen = null;
+let closeOpen = null, placeOpen = null;
+const wide = matchMedia('(min-width:600px)');
+wide.addEventListener('change', () => { if (placeOpen) placeOpen(true); });
 function expandable(c, top, act, label, fill) {
   const see = el('button', label), both = [top, see];
   act.prepend(see);
@@ -115,10 +134,20 @@ function expandable(c, top, act, label, fill) {
     if (closeOpen) closeOpen();
     if (wasOpen) return;
     const box = el('div', '', 'detail');
-    c.append(box);
-    both.forEach(b => b.setAttribute('aria-expanded', 'true')); see.textContent = 'Thu gọn';
+    // Unfolded, details go to the right half under a repeated name and address.
+    placeOpen = refold => {
+      const head = el('div', '');
+      head.append(c.querySelector('h2').cloneNode(true), c.querySelector('.where').cloneNode(true));
+      box.querySelectorAll('.head').forEach(h => h.remove());
+      head.className = 'head';
+      if (wide.matches) { box.prepend(head); $('pane').append(box); $('pane').scrollTop = 0; } else c.append(box);
+      if (refold) c.scrollIntoView();
+    };
+    placeOpen(false);
+    if (c.getBoundingClientRect().top < 0) c.scrollIntoView();
+    both.forEach(b => b.setAttribute('aria-expanded', 'true')); see.textContent = 'Đóng';
     closeOpen = () => {
-      box.remove(); closeOpen = null;
+      box.remove(); closeOpen = placeOpen = null;
       both.forEach(b => b.setAttribute('aria-expanded', 'false')); see.textContent = label;
     };
     fill(box);
@@ -273,7 +302,7 @@ function page() {
 }
 function show(list) {
   found = list; shown = 0;
-  closeOpen = null;
+  if (closeOpen) closeOpen();
   $('list').replaceChildren();
   $('count').textContent = mode === 'maps'
     ? list.length + ' quán trên Google Maps, từ 3 sao và 10 lượt đánh giá'
@@ -327,7 +356,7 @@ async function start() {
   } catch (e) { current = ''; }
   load(false);
 }
-['q', 'area', 'tag'].forEach(id => $(id).addEventListener('input', filter));
+['q', 'area', 'tag'].forEach(id => $(id).addEventListener('input', () => { filter(); scrollTo(0, 0); }));
 ['q', 'area', 'tag'].forEach(id => $(id).addEventListener('change', () => { if (mode === 'maps') explore(); }));
 $('more').onclick = () => shown < found.length ? page() : explore(true);
 $('reload').onclick = () => mode === 'maps' ? explore() : load(true);
