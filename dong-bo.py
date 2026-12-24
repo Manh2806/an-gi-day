@@ -8,6 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import export
+import osm
 
 STATE, LOG = HERE / 'dong-bo.state', HERE / 'dong-bo.log'
 
@@ -31,7 +32,29 @@ def log(text):
     LOG.write_text('\n'.join([*old, f'{datetime.datetime.now():%d/%m/%Y %H:%M}  {text}']) + '\n', encoding='utf-8')
 
 
+def weekly_places():
+    """Refresh the OpenStreetMap list once a week; a failure is retried the next day."""
+    stamp = HERE / 'osm.state'
+    if stamp.exists() and datetime.datetime.now().timestamp() < float(stamp.read_text()):
+        return
+    wait = 1
+    try:
+        if git('branch', '--show-current') != 'main':
+            return
+        osm.refresh()
+        git('add', '--', 'app/osm.json')
+        if git('diff', '--cached', '--name-only', '--', 'app/osm.json'):
+            git('commit', '-m', 'Cap nhat quan tu OpenStreetMap', '--', 'app/osm.json')
+            git('push', 'origin', 'main')
+            log('Đã cập nhật quán từ OpenStreetMap.')
+        wait = 7
+    except Exception as e:  # must not stop the Excel sync below
+        log(f'LỖI OpenStreetMap: {e}')
+    stamp.write_text(str(datetime.datetime.now().timestamp() + wait * 86400))
+
+
 def main():
+    weekly_places()
     now = signature()
     if STATE.exists() and STATE.read_text() == now:
         return
