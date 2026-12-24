@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 /** Keeps a downloaded copy of index.html and serves whichever is newer: that one or the APK's. */
 class UiUpdater {
     private static final String REMOTE = "https://raw.githubusercontent.com/Manh2806/an-gi-day/main/app/index.html";
+    private static final String LATEST = "https://api.github.com/repos/Manh2806/an-gi-day/commits/main";
     private static final int MAX_BYTES = 2_000_000;
 
     private final Context context;
@@ -86,18 +87,33 @@ class UiUpdater {
     }
 
     private static byte[] download() throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(REMOTE + "?t=" + System.currentTimeMillis()).openConnection();
+        byte[] page = get(newest(), "*/*");
+        // a cut-off download must never replace a working page
+        if (!new String(page, StandardCharsets.UTF_8).trim().endsWith("</html>")) throw new IOException("incomplete");
+        return page;
+    }
+
+    /** A branch address can be 5 minutes old; a commit address never is. */
+    private static String newest() {
+        try {
+            String sha = new String(get(LATEST, "application/vnd.github.sha"), StandardCharsets.US_ASCII).trim();
+            if (sha.matches("[0-9a-f]{40}")) return REMOTE.replace("/main/", "/" + sha + "/");
+        } catch (IOException e) {
+            // GitHub limits how often this can be asked
+        }
+        return REMOTE;
+    }
+
+    private static byte[] get(String url, String accept) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(8000);
         c.setReadTimeout(8000);
+        c.setRequestProperty("Accept", accept);
         try {
             if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
-            byte[] page;
             try (InputStream in = c.getInputStream()) {
-                page = read(in);
+                return read(in);
             }
-            // a cut-off download must never replace a working page
-            if (!new String(page, StandardCharsets.UTF_8).trim().endsWith("</html>")) throw new IOException("incomplete");
-            return page;
         } finally {
             c.disconnect();
         }
