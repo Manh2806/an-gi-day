@@ -42,15 +42,16 @@ ok['update applied'] = bool(wait('527 qu')) and not find('phiên bản mới'); 
 launch(); ok['kept after restart'] = bool(wait('527 qu')); time.sleep(4)
 ok['kept after restart'] &= not find('phiên bản mới')
 ok['photo'] = tap('Ảnh món'); time.sleep(7); shot('2-photo'); tap('Đóng')
-ok['maps opens'] = tap('Sao, đánh giá') and bool(wait('Mở app Google Maps')); time.sleep(10); shot('3-maps')
-ok['stay on web'] = tap('Ở lại web', 15); time.sleep(5); shot('4-place')
-sh('shell', 'wm', 'size', '1840x2000'); sh('shell', 'wm', 'density', '360'); time.sleep(5); shot('5-unfolded-maps')
-ok['panel kept on unfold'] = bool(find('Mở app Google Maps'))
+def front():
+    return re.search(r'mCurrentFocus=.*', sh('shell', 'dumpsys', 'window').decode('utf-8', 'replace')).group(0)
+tap('Sao, đánh giá'); time.sleep(8); print(front()); shot('3-maps')
+ok['maps app opens'] = 'com.google.android.apps.maps' in front()
 for _ in range(4):
-    if not find('Mở app Google Maps'):
+    if 'vn.angiday' in front():
         break
     sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(2)
-ok['back closes panel'] = bool(wait('Ảnh món', 10)) and not find('Mở app Google Maps')
+ok['back returns'] = 'vn.angiday' in front()
+sh('shell', 'wm', 'size', '1840x2000'); sh('shell', 'wm', 'density', '360'); time.sleep(5)
 tap('Ảnh món'); time.sleep(6); shot('6-unfolded-photo')
 tap('Đóng'); ok['random'] = tap('Chọn ngẫu nhiên'); time.sleep(5); shot('7-random')
 ok['one drawn'] = dump().count('Ảnh món') == 1

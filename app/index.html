@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="4">
+<meta name="ui-build" content="5">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -114,8 +114,8 @@ function btn(label, href) {
   a.href = href; a.target = '_blank'; a.rel = 'noopener';
   return a;
 }
-// The app opens these in its own Google Maps panel, so stars and reviews need no API key.
-const mapsUrl = q => 'https://www.google.com/maps/search/?api=1&hl=vi&query=' + encodeURIComponent(q);
+// maps.google.com goes straight to the Google Maps app; www.google.com/maps opened a panel in versions 1.6 to 1.9.
+const mapsUrl = q => 'https://maps.google.com/maps?q=' + encodeURIComponent(q);
 const queryOf = x => (x.name + ' ' + x.addr + ' Hà Nội').replace(/\s+/g, ' ').trim();
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function move(e, frames, ms, more) {
