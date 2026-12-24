@@ -25,16 +25,33 @@ p{margin:4px 0;color:var(--mute);font-size:14px}
 .act{display:flex;gap:8px;margin-top:8px}
 .act a{flex:1;text-align:center;padding:9px;border-radius:9px;border:1px solid var(--red);color:var(--red);text-decoration:none;font-size:14px}
 .act a:first-child{background:var(--red);color:#fff}
+.act{flex-wrap:wrap}
+.act a{flex:1 1 30%}
+.tabs button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.place{display:block;color:inherit;text-decoration:none}
+.star{color:var(--text);font-weight:600}
+.star small{font-weight:400;color:var(--mute)}
+.rate{margin-top:8px;padding:8px}
+#setup{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px}
+#setup button{margin-top:8px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
   <h1>Ăn gì đây</h1>
+  <div class="row tabs" style="margin:0 0 8px"><button id="tabSaved" aria-pressed="true">Đã lưu</button><button id="tabMaps" aria-pressed="false">Google Maps</button></div>
   <input id="q" type="search" placeholder="Tìm tên quán, món, đường...">
   <div class="row"><select id="area" aria-label="Khu vực"></select><select id="tag" aria-label="Loại món"></select></div>
   <div class="row"><button id="random">Chọn ngẫu nhiên</button><button id="reload">Cập nhật</button></div>
   <p id="count">Đang tải...</p>
 </header>
+<section id="setup" hidden>
+  <h2>Kết nối Google Maps</h2>
+  <p>Dán API key của bạn (Places API New). Key chỉ lưu trên điện thoại này.</p>
+  <input id="key" type="password" autocomplete="off" placeholder="API key" aria-label="API key">
+  <button id="saveKey">Lưu key</button>
+</section>
 <main id="list"></main>
 <button id="more" hidden>Xem thêm</button>
 <script>
@@ -53,30 +70,153 @@ function btn(label, href) {
   a.href = href; a.target = '_blank'; a.rel = 'noopener';
   return a;
 }
+const mapsUrl = (q, id) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) + (id ? '&query_place_id=' + encodeURIComponent(id) : '');
+const queryOf = x => (x.name + ' ' + x.addr + ' Hà Nội').replace(/\s+/g, ' ').trim();
+function stars(p) {
+  const e = el('p', '', 'star');
+  e.append(p.rating ? '★ ' + p.rating.toLocaleString('vi') + ' ' : 'Chưa có đánh giá ',
+    el('small', (p.rating ? '(' + (p.userRatingCount || 0).toLocaleString('vi') + ' lượt) · ' : '· ') + 'Google Maps'));
+  return e;
+}
+function googleLinks(p) {
+  const out = [], l = p.googleMapsLinks || {};
+  if (/^https:/.test(l.photosUri)) out.push(btn('Ảnh / Menu', l.photosUri));
+  if (/^https?:/.test(p.websiteUri)) out.push(btn('Web quán', p.websiteUri.replace(/^http:/, 'https:')));
+  return out;
+}
 function card(x) {
-  const c = el('article', '');
-  c.append(el('h2', x.name), el('p', x.dish));
-  c.append(el('p', (x.addr || 'Chưa có địa chỉ') + ' · ' + x.area));
-  if (x.price) c.append(el('p', x.price, 'price'));
-  if (x.note) c.append(el('p', 'Địa chỉ: ' + x.note));
-  const act = el('div', '', 'act');
-  act.append(btn('Chỉ đường', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((x.name + ' ' + x.addr + ' Hà Nội').trim())));
+  if (x.google) return googleCard(x.google);
+  const c = el('article', ''), q = queryOf(x), id = placeIds[q];
+  const top = btn('', mapsUrl(q, id));
+  top.className = 'place';
+  top.append(el('h2', x.name), el('p', x.dish), el('p', (x.addr || 'Chưa có địa chỉ') + ' · ' + x.area));
+  if (x.price) top.append(el('p', x.price, 'price'));
+  if (x.note) top.append(el('p', 'Địa chỉ: ' + x.note));
+  const act = el('div', '', 'act'), go = btn('Mở Google Maps', mapsUrl(q, id));
+  act.append(go);
   if (x.link.startsWith('https://')) act.append(btn('Xem video', x.link));
-  c.append(act);
+  c.append(top, act);
+  // Generic entries ("xem video") have no real name to look up.
+  if (apiKey && x.addr && !/\(xem /.test(x.name)) {
+    const b = el('button', 'Xem sao và menu trên Google', 'rate');
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = 'Đang hỏi Google...';
+      try {
+        const p = await lookup(q);
+        const d = el('div', '');
+        d.append(stars(p), el('p', 'Google tìm thấy: ' + p.displayName.text + ', ' + p.formattedAddress));
+        b.replaceWith(d);
+        top.href = go.href = mapsUrl(p.displayName.text, p.id);
+        act.append(...googleLinks(p));
+      } catch (e) { b.disabled = false; b.textContent = e.message + ' Bấm để thử lại.'; }
+    };
+    c.append(b);
+  }
   return c;
+}
+function googleCard(p) {
+  const c = el('article', ''), top = btn('', mapsUrl(p.displayName.text, p.id)), act = el('div', '', 'act');
+  top.className = 'place';
+  top.append(el('h2', p.displayName.text), stars(p), el('p', p.formattedAddress || ''));
+  act.append(btn('Mở Google Maps', mapsUrl(p.displayName.text, p.id)), ...googleLinks(p));
+  c.append(top, act);
+  return c;
+}
+
+// --- Google Places, asked live. Google's terms allow storing only place IDs, so ratings stay in memory.
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+let apiKey = store.get('gkey', ''), placeIds = store.get('placeIds', {});
+const LIMIT = 900; // per kind and month, below Google's 1000 free Enterprise calls
+function quota() {
+  const month = new Date().toISOString().slice(0, 7), u = store.get('usage', {});
+  return u.month === month ? u : {month, search: 0, details: 0};
+}
+async function google(path, mask, body, kind) {
+  if (kind) {
+    const u = quota();
+    if (u[kind] >= LIMIT) throw new Error('Đã hết ' + LIMIT + ' lượt miễn phí tháng này.');
+    u[kind]++; store.set('usage', u);
+  }
+  let r;
+  try {
+    r = await fetch('https://places.googleapis.com/v1/' + path, {
+      method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
+      headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': mask,
+        'X-Android-Package': 'vn.angiday.app', 'X-Android-Cert': '8AF570D7B32F3ECF58A5ADEE4D546CF5180E37A2'}
+    });
+  } catch (e) { throw new Error('Không có mạng.'); }
+  if (r.ok) return r.json();
+  if (r.status === 429) throw new Error('Google báo hết lượt, thử lại sau.');
+  if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error('Google từ chối API key (lỗi ' + r.status + ').');
+  throw new Error('Google báo lỗi ' + r.status + '.');
+}
+const FIELDS = ['id', 'displayName', 'formattedAddress', 'rating', 'userRatingCount', 'websiteUri', 'googleMapsLinks.photosUri'];
+const HANOI = {circle: {center: {latitude: 21.0285, longitude: 105.8342}, radius: 25000}};
+async function lookup(q) {
+  if (!placeIds[q]) {
+    const d = await google('places:searchText', 'places.id', {textQuery: q, languageCode: 'vi', regionCode: 'VN', pageSize: 1, locationBias: HANOI});
+    if (!d.places || !d.places.length) throw new Error('Google không tìm thấy quán này.');
+    placeIds[q] = d.places[0].id; store.set('placeIds', placeIds);
+  }
+  return google('places/' + placeIds[q] + '?languageCode=vi&regionCode=VN', FIELDS.join(','), null, 'details');
+}
+const FOOD = /restaurant|food|cafe|coffee|bakery|\bbar\b|pub|tea_house|dessert|ice_cream|meal_|confectionery|juice/;
+let mode = 'saved', results = [], nextToken = '', lastBody = null, seq = 0;
+async function explore(more) {
+  const my = ++seq;
+  $('setup').hidden = !!apiKey;
+  if (!apiKey) { show([]); $('count').textContent = 'Cần API key để xem quán từ Google Maps.'; return; }
+  if (!more) {
+    const area = $('area').value === 'Chưa rõ' ? '' : $('area').value.split(' / ')[0];
+    const what = [$('q').value.trim(), $('tag').value.split(' / ')[0].split(' (')[0]].filter(Boolean).join(' ') || 'quán ăn ngon';
+    lastBody = {textQuery: [what, area, 'Hà Nội'].filter(Boolean).join(' '), languageCode: 'vi', regionCode: 'VN', pageSize: 20, minRating: 3, locationBias: HANOI};
+    results = []; nextToken = '';
+  }
+  $('count').textContent = 'Đang hỏi Google Maps...';
+  $('more').hidden = true;
+  try {
+    const d = await google('places:searchText', FIELDS.concat('types').map(f => 'places.' + f).join(',') + ',nextPageToken',
+      nextToken ? {...lastBody, pageToken: nextToken} : lastBody, 'search');
+    if (my !== seq || mode !== 'maps') return;
+    const seen = new Set(results.map(x => x.google.id));
+    results.push(...(d.places || []).filter(p => p.rating >= 3 && p.userRatingCount >= 10 && !seen.has(p.id) &&
+      (p.types || []).some(t => FOOD.test(t))).map(p => ({google: p})));
+    nextToken = d.nextPageToken || '';
+    show(results);
+  } catch (e) {
+    if (my !== seq || mode !== 'maps') return;
+    show(results);
+    $('count').textContent = e.message;
+    $('setup').hidden = !/API key/.test(e.message);
+  }
+}
+function setMode(m) {
+  mode = m; seq++;
+  $('tabSaved').setAttribute('aria-pressed', m === 'saved');
+  $('tabMaps').setAttribute('aria-pressed', m === 'maps');
+  $('reload').textContent = m === 'maps' ? 'Tìm' : 'Cập nhật';
+  $('setup').hidden = true;
+  scrollTo(0, 0);
+  if (m === 'maps') explore(); else filter();
 }
 function page() {
   found.slice(shown, shown + 40).forEach(x => $('list').append(card(x)));
   shown += 40;
-  $('more').hidden = shown >= found.length;
+  $('more').hidden = shown >= found.length && !(mode === 'maps' && found === results && nextToken);
 }
 function show(list) {
   found = list; shown = 0;
   $('list').replaceChildren();
-  $('count').textContent = list.length + ' quán · dữ liệu ngày ' + updated;
+  $('count').textContent = mode === 'maps'
+    ? list.length + ' quán từ 3 sao, từ 10 lượt đánh giá · Google Maps'
+    : list.length + ' quán · dữ liệu ngày ' + updated;
   page();
 }
 function filter() {
+  if (mode !== 'saved') return;
   const q = plain($('q').value.trim()), a = $('area').value, t = $('tag').value;
   show(items.filter(x => (!a || x.area === a) && (!t || x.tags.includes(t)) &&
     (!q || plain(x.name + ' ' + x.dish + ' ' + x.addr).includes(q))));
@@ -111,7 +251,7 @@ async function load(manual) {
     }
     if (manual) $('count').textContent = 'Đã là bản mới nhất · ' + items.length + ' quán · ngày ' + updated;
   } catch (e) {
-    $('count').textContent = 'Chưa cập nhật được, đang dùng dữ liệu ngày ' + updated;
+    if (mode === 'saved') $('count').textContent = 'Chưa cập nhật được, đang dùng dữ liệu ngày ' + updated;
   }
 }
 // Show the saved (or bundled) list at once, then refresh from the network.
@@ -123,10 +263,19 @@ async function start() {
   load(false);
 }
 ['q', 'area', 'tag'].forEach(id => $(id).addEventListener('input', filter));
-$('more').onclick = page;
-$('reload').onclick = () => load(true);
+['q', 'area', 'tag'].forEach(id => $(id).addEventListener('change', () => { if (mode === 'maps') explore(); }));
+$('more').onclick = () => shown < found.length ? page() : explore(true);
+$('reload').onclick = () => mode === 'maps' ? explore() : load(true);
+$('tabSaved').onclick = () => setMode('saved');
+$('tabMaps').onclick = () => setMode('maps');
+$('saveKey').onclick = () => {
+  const k = $('key').value.trim();
+  if (!k) return;
+  apiKey = k; store.set('gkey', k); $('key').value = '';
+  explore();
+};
 $('random').onclick = () => {
-  filter();
+  if (mode === 'maps') found = results; else filter();
   if (found.length) show([found[Math.floor(Math.random() * found.length)]]);
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false); });
