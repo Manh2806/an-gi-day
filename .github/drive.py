@@ -52,6 +52,8 @@ for _ in range(4):
     sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(2)
 ok['back closes panel'] = bool(wait('Ảnh món', 10)) and not find('Mở app Google Maps')
 tap('Ảnh món'); time.sleep(6); shot('6-unfolded-photo')
+tap('Đóng'); ok['random'] = tap('Chọn ngẫu nhiên'); time.sleep(5); shot('7-random')
+ok['one drawn'] = dump().count('Ảnh món') == 1
 crash = sh('logcat', '-d', '-b', 'crash').decode('utf-8', 'replace')
 ok['no crash'] = 'vn.angiday' not in crash
 print(crash[-2500:] if not ok['no crash'] else '')

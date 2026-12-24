@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup.LayoutParams;
+import android.view.animation.DecelerateInterpolator;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -30,6 +31,7 @@ public class MainActivity extends Activity {
     private WebView maps;
     private Uri mapsUrl;
     private boolean clearHistory;
+    private boolean mapsOpen;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -163,17 +165,26 @@ public class MainActivity extends Activity {
         mapsUrl = u;
         clearHistory = true;
         maps.loadUrl(u.toString());
-        panel.setVisibility(View.VISIBLE);
+        if (!mapsOpen) {
+            mapsOpen = true;
+            if (panel.getVisibility() != View.VISIBLE) panel.setTranslationX(getResources().getDisplayMetrics().widthPixels);
+            panel.setVisibility(View.VISIBLE);
+            panel.animate().translationX(0).setDuration(300).setInterpolator(new DecelerateInterpolator(2));
+        }
     }
 
     private void hideMaps() {
-        panel.setVisibility(View.GONE);
-        maps.loadUrl("about:blank");
+        mapsOpen = false;
+        panel.animate().translationX(panel.getWidth()).setDuration(220).withEndAction(() -> {
+            if (mapsOpen) return;
+            panel.setVisibility(View.GONE);
+            maps.loadUrl("about:blank");
+        });
     }
 
     @Override
     public void onBackPressed() {
-        if (panel.getVisibility() != View.VISIBLE) super.onBackPressed();
+        if (!mapsOpen) super.onBackPressed();
         else if (maps.canGoBack()) maps.goBack();
         else hideMaps();
     }

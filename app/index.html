@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="2">
+<meta name="ui-build" content="3">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -26,7 +26,23 @@ input,select,button{font:inherit;color:var(--ink);background:var(--sheet);border
 .title{display:flex;align-items:center;justify-content:space-between}
 h1{margin:0;font:700 30px/1.1 var(--sign)}
 #reload{width:auto;background:none;border-color:rgba(255,255,255,.5);color:#fff;padding:6px 14px}
-#findNew{display:block;margin-top:8px;padding:10px 0 12px;color:#fff;text-underline-offset:4px}
+.links{display:flex;justify-content:space-between;gap:16px;margin-top:4px}
+.links a,.links button{width:auto;min-height:44px;padding:10px 0;border:0;background:none;color:#fff;font-size:15px;text-align:left;text-decoration:underline;text-underline-offset:4px}
+#setup{background:var(--sheet);padding:16px;max-width:700px;margin:auto}
+#setup a{color:var(--link)}
+#setup input{margin-top:8px}
+#saveKey{background:var(--enamel);border-color:var(--enamel);color:#fff}
+.star{min-height:21px;color:var(--ink);font-weight:700}
+.star small{font-size:13px;font-weight:400;color:var(--mute)}
+/* Touch feedback: quick press, springy release. */
+button,.act a{transition:transform .35s cubic-bezier(.3,1.8,.5,1),background-color .2s}
+button:active,.act a:active{transform:scale(.95);transition-duration:.08s}
+.place:active{transform:scale(.985)}
+article{transition:background-color .25s}
+.detail iframe{transition:opacity .35s}
+.detail iframe.wait{opacity:.25}
+.plate{transform-origin:50% 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .find{position:sticky;top:0;z-index:1;background:var(--enamel);padding:12px 16px}
 .find input,.find select{border-color:transparent}
 .sum{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;max-width:700px;margin:auto}
@@ -69,13 +85,22 @@ article{scroll-margin-top:124px}
 <div id="left">
 <header class="top">
   <div class="title"><h1>Ăn gì đây</h1><button id="reload">Cập nhật</button></div>
-  <a id="findNew" target="_blank" rel="noopener">Tìm quán mới trên Google Maps</a>
+  <div class="links"><a id="findNew" target="_blank" rel="noopener">Tìm quán mới</a><button id="starSetup">Hiện sao Google</button></div>
 </header>
 <div class="find">
   <input id="q" type="search" placeholder="Tìm tên quán, món, đường..." aria-label="Tìm quán">
   <div class="row"><select id="area" aria-label="Khu vực"></select><select id="tag" aria-label="Loại món"></select></div>
 </div>
 <div class="sum"><p id="count" role="status">Đang tải...</p><button id="random">Chọn ngẫu nhiên</button></div>
+<section id="setup" hidden>
+  <h2>Hiện sao Google trong danh sách</h2>
+  <p>Cần một Demo Key miễn phí của Google, không phải nhập thẻ. Mỗi ngày xem được sao của khoảng 90 quán.</p>
+  <p>1. <a href="https://developers.google.com/maps/demo-key" target="_blank" rel="noopener">Mở trang lấy Demo Key</a>, bấm "Get a Demo Key" rồi sao chép key.</p>
+  <p>2. Dán key vào đây. Key chỉ lưu trên máy này. Đừng dùng key có gắn thẻ vì có thể bị tính tiền.</p>
+  <input id="key" type="password" autocomplete="off" placeholder="Demo Key" aria-label="Demo Key">
+  <div class="row"><button id="saveKey">Lưu key</button><button id="dropKey">Xóa key</button></div>
+  <p id="keyMsg" role="status"></p>
+</section>
 <button id="newUi" hidden>Có phiên bản mới, bấm để dùng</button>
 <main id="list"></main>
 <button id="more" hidden>Xem thêm</button>
@@ -100,6 +125,72 @@ function btn(label, href) {
 // The app opens these in its own Google Maps panel, so stars and reviews need no API key.
 const mapsUrl = q => 'https://www.google.com/maps/search/?api=1&hl=vi&query=' + encodeURIComponent(q);
 const queryOf = x => (x.name + ' ' + x.addr + ' Hà Nội').replace(/\s+/g, ' ').trim();
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function move(e, frames, ms, more) {
+  return e.animate(frames, {duration: calm.matches ? 1 : ms, easing: 'cubic-bezier(.2,.8,.2,1)', ...more}).finished.catch(() => {});
+}
+function arrive() {
+  [...$('list').children].slice(0, 8).forEach((c, i) =>
+    move(c, [{opacity: 0, transform: 'translateY(14px)'}, {opacity: 1, transform: 'none'}], 320, {delay: calm.matches ? 0 : i * 35, fill: 'backwards'}));
+}
+
+// --- Google stars. Asked live with the user's own key and kept in memory only (Google forbids storing them).
+let demoKey = localStorage.getItem('demoKey') || '';
+const DAILY = 90, ratings = new Map(); // a Demo Key allows 100 requests a day
+function takeQuota() {
+  const day = new Date().toDateString();
+  let u = {};
+  try { u = JSON.parse(localStorage.getItem('starUse')) || {}; } catch (e) {}
+  const n = u.day === day ? u.n : 0;
+  if (n >= DAILY) return false;
+  localStorage.setItem('starUse', JSON.stringify({day, n: n + 1}));
+  return true;
+}
+const words = s => plain(s).split(/[^a-z0-9]+/).filter(w => w.length > 1);
+// Google always returns its nearest guess, so only trust it when the names really overlap.
+function sameName(a, b) {
+  const x = words(a), y = words(b), hit = (m, n) => m.length && m.filter(w => n.includes(w)).length / m.length;
+  return Math.max(hit(x, y), hit(y, x)) >= .6;
+}
+async function askStars(x, q) {
+  if (!takeQuota()) return {text: 'Hết lượt xem sao hôm nay'};
+  const r = await fetch('https://places.googleapis.com/v1/places:searchText', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': demoKey, 'X-Goog-FieldMask': 'places.displayName,places.rating,places.userRatingCount'},
+    body: JSON.stringify({textQuery: q, languageCode: 'vi', regionCode: 'VN', pageSize: 1, locationBias: {circle: {center: {latitude: 21.0285, longitude: 105.8342}, radius: 25000}}})
+  });
+  if (r.status === 429) return {text: 'Google báo hết lượt hôm nay'};
+  if ([400, 401, 403].includes(r.status)) {
+    demoKey = ''; filter(); $('setup').hidden = false;
+    $('keyMsg').textContent = 'Google từ chối key này (lỗi ' + r.status + '). Kiểm tra lại rồi dán key khác.';
+    return {text: ''};
+  }
+  if (!r.ok) throw new Error(r.status);
+  const p = ((await r.json()).places || [])[0];
+  if (!p || !p.rating || !sameName(x.name, p.displayName.text)) return {text: 'Chưa có sao trên Google Maps'};
+  return {star: '★ ' + p.rating.toLocaleString('vi', {minimumFractionDigits: 1}) + ' ', text: (p.userRatingCount || 0).toLocaleString('vi') + ' đánh giá trên Google Maps'};
+}
+// Ask only for cards that stay on screen a moment, so scrolling past does not use up the day.
+const watcher = new IntersectionObserver(es => es.forEach(({target: s, isIntersecting}) => {
+  clearTimeout(s.timer);
+  if (isIntersecting) s.timer = setTimeout(async () => {
+    watcher.unobserve(s);
+    if (!demoKey) return;
+    if (!ratings.has(s.q)) ratings.set(s.q, askStars(s.x, s.q));
+    try {
+      const a = await ratings.get(s.q);
+      s.replaceChildren(a.star || '', el('small', a.text));
+      move(s, [{opacity: 0, transform: 'translateX(-8px)'}, {opacity: 1, transform: 'none'}], 300);
+    } catch (e) { ratings.delete(s.q); }
+  }, 700);
+}));
+function starLine(x, q) {
+  const s = el('p', '', 'star');
+  s.x = x; s.q = q;
+  watcher.observe(s);
+  return s;
+}
+
 // Tapping a card opens its details; only one stays open so only one player runs.
 let closeOpen = null, placeOpen = null;
 const wide = matchMedia('(min-width:600px)');
@@ -126,10 +217,20 @@ function expandable(c, top, act, label, fill) {
     if (c.getBoundingClientRect().top < 0) c.scrollIntoView();
     both.forEach(b => b.setAttribute('aria-expanded', 'true')); see.textContent = 'Đóng';
     closeOpen = () => {
-      box.remove(); closeOpen = placeOpen = null;
+      closeOpen = placeOpen = null;
+      if (wide.matches || !c.isConnected) box.remove();
+      else {
+        box.style.overflow = 'hidden';
+        move(box, [{height: box.offsetHeight + 'px', opacity: 1}, {height: 0, opacity: 0}], 220).then(() => box.remove());
+      }
       both.forEach(b => b.setAttribute('aria-expanded', 'false')); see.textContent = label;
     };
     fill(box);
+    if (wide.matches) move(box, [{opacity: 0, transform: 'translateX(24px)'}, {opacity: 1, transform: 'none'}], 320);
+    else {
+      box.style.overflow = 'hidden';
+      move(box, [{height: 0, opacity: 0}, {height: box.scrollHeight + 'px', opacity: 1}], 320).then(() => { box.style.overflow = ''; });
+    }
   };
 }
 function where(addr, area) {
@@ -141,6 +242,8 @@ function where(addr, area) {
 function card(x) {
   const c = el('article', ''), q = queryOf(x), top = el('button', '', 'place');
   top.append(el('h2', x.name), el('p', x.dish), where(x.addr, x.area));
+  // Generic entries ("xem video") have no real name to look up.
+  if (demoKey && x.addr && !/\(xem /.test(x.name)) top.append(starLine(x, q));
   if (x.price) top.append(el('p', x.price, 'price'));
   if (x.note) top.append(el('p', 'Địa chỉ lấy từ ' + x.note, 'note'));
   const act = el('div', '', 'act');
@@ -152,6 +255,7 @@ function card(x) {
     if (id) {
       const f = el('iframe', '');
       f.src = 'https://www.tiktok.com/player/v1/' + id + '?autoplay=0&rel=0&description=1';
+      f.className = 'wait'; f.onload = () => f.classList.remove('wait');
       f.title = 'Video ' + x.name; f.allow = 'fullscreen; encrypted-media';
       box.append(f);
     }
@@ -166,6 +270,7 @@ function page() {
 function show(list) {
   found = list; shown = 0;
   if (closeOpen) closeOpen();
+  watcher.disconnect();
   $('list').replaceChildren();
   $('count').textContent = list.length + ' quán, cập nhật ' + updated;
   page();
@@ -225,18 +330,54 @@ async function start() {
   try {
     current = localStorage.getItem('data') || '';
     use(current ? JSON.parse(current) : await getJson('data.json'));
+    arrive();
   } catch (e) { current = ''; }
   load(false);
 }
-['q', 'area', 'tag'].forEach(id => $(id).addEventListener('input', () => { filter(); scrollTo(0, 0); }));
+['q', 'area', 'tag'].forEach(id => $(id).addEventListener('input', () => { draw++; filter(); scrollTo(0, 0); if (id !== 'q') arrive(); }));
 $('more').onclick = page;
 $('reload').onclick = async () => { await load(true); checkUi(true); };
 $('newUi').onclick = () => location.reload();
-$('random').onclick = () => {
+// The draw: names flick past, slow down, and the address plate swings like a sign just hung up.
+let draw = 0;
+$('random').onclick = async () => {
   filter();
-  if (found.length) show([found[Math.floor(Math.random() * found.length)]]);
+  if (!found.length) return;
+  const pool = found, my = ++draw, any = () => pool[Math.floor(Math.random() * pool.length)];
+  scrollTo({top: 0, behavior: calm.matches ? 'auto' : 'smooth'});
+  if (!calm.matches && pool.length > 1) {
+    const c = el('article', ''), name = el('h2', ''), dish = el('p', '');
+    c.append(name, dish); c.setAttribute('aria-hidden', 'true');
+    if (closeOpen) closeOpen();
+    $('list').replaceChildren(c); $('more').hidden = true;
+    for (let i = 0; i < 11; i++) {
+      const x = any();
+      name.textContent = x.name; dish.textContent = x.dish;
+      move(name, [{transform: 'translateY(-10px)', opacity: .2}, {transform: 'none', opacity: 1}], 90);
+      await new Promise(r => setTimeout(r, 55 + i * i * 2.2));
+      if (my !== draw) return;
+    }
+  }
+  show([any()]);
+  const plate = document.querySelector('#list .plate');
+  if (plate) move(plate, [0, -9, 7, -4, 2, 0].map(d => ({transform: 'rotate(' + d + 'deg)'})), 900, {easing: 'ease-in-out'});
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(false); checkUi(false); } });
+$('starSetup').onclick = () => {
+  const s = $('setup');
+  s.hidden = !s.hidden; $('dropKey').hidden = !demoKey; $('keyMsg').textContent = demoKey ? 'Đang dùng key đã lưu.' : '';
+  if (!s.hidden) { scrollTo(0, 0); move(s, [{opacity: 0, transform: 'translateY(-12px)'}, {opacity: 1, transform: 'none'}], 260); }
+};
+$('saveKey').onclick = () => {
+  const k = $('key').value.trim();
+  if (!k) { $('keyMsg').textContent = 'Dán key vào ô trên trước.'; return; }
+  demoKey = k; localStorage.setItem('demoKey', k); $('key').value = '';
+  $('setup').hidden = true; ratings.clear(); filter(); arrive();
+};
+$('dropKey').onclick = () => {
+  demoKey = ''; localStorage.removeItem('demoKey');
+  $('setup').hidden = true; filter();
+};
 ['gkey', 'usage', 'placeIds'].forEach(k => localStorage.removeItem(k)); // left by versions 1.2 to 1.5
 start();
 checkUi(false);
