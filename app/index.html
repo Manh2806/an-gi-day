@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="8">
+<meta name="ui-build" content="9">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -45,6 +45,11 @@ article{transition:background-color .25s}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .find{position:sticky;top:0;z-index:1;background:var(--enamel);padding:12px 16px}
 .find input,.find select{border-color:transparent}
+/* The two sections, as a pair of street signs: the one you are on is the lit, white one. */
+.kinds{display:flex;gap:10px;margin-bottom:10px}
+.kinds button{display:flex;align-items:baseline;justify-content:center;gap:8px;min-height:56px;padding:8px;border:0;border-radius:8px;background:var(--enamel-deep);color:#fff;font:700 28px/1.2 var(--sign);box-shadow:inset 0 0 0 2px var(--enamel-deep),inset 0 0 0 3px rgba(255,255,255,.45)}
+.kinds small{font:400 15px/1 Roboto,system-ui,sans-serif}
+.kinds button[aria-pressed=true]{background:#fff;color:#143a7a;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #143a7a}
 .sum{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;max-width:700px;margin:auto}
 #count{margin:0}
 #random{flex:none;width:auto;background:var(--kumquat);border-color:var(--kumquat);color:#13213d;font-weight:700}
@@ -65,7 +70,7 @@ p{margin:4px 0;color:var(--mute);font-size:15px}
 #newUi,#newApk{display:block;width:calc(100% - 32px);max-width:668px;margin:0 auto 12px;border-color:var(--link);color:var(--link);font-weight:700}
 #newApk{padding:11px 12px;border-radius:8px;background:var(--enamel);color:#fff;text-align:center;text-decoration:none}
 #more{display:block;width:calc(100% - 32px);max-width:668px;margin:8px auto 24px;color:var(--link)}
-article{scroll-margin-top:124px}
+article{scroll-margin-top:190px}
 #pane{display:none}
 /* Unfolded: two equal halves, so the hinge falls on the gap between list and photos. */
 @media (min-width:600px){
@@ -89,6 +94,10 @@ article{scroll-margin-top:124px}
   <div class="links"><a id="findNew" target="_blank" rel="noopener">Tìm quán mới trên Google Maps</a></div>
 </header>
 <div class="find">
+  <div class="kinds" role="group" aria-label="Mục">
+    <button data-kind="an" aria-pressed="true">Ăn <small></small></button>
+    <button data-kind="cafe" aria-pressed="false">Cafe <small></small></button>
+  </div>
   <input id="q" type="search" placeholder="Tìm tên quán, món, đường..." aria-label="Tìm quán">
   <div class="row"><select id="area" aria-label="Khu vực"></select><select id="tag" aria-label="Loại món"></select></div>
   <div class="row" id="mineRow" hidden><select id="mine" aria-label="Đánh giá của tôi"><option value="">Mọi quán</option><option value="5">Tôi chấm 5 sao</option><option value="4">Tôi chấm từ 4 sao</option><option value="1">Đã chấm sao</option><option value="0">Chưa chấm sao</option></select></div>
@@ -104,6 +113,10 @@ article{scroll-margin-top:124px}
 const $ = id => document.getElementById(id);
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 let items = [], found = [], shown = 0, updated = '';
+let kind = localStorage.getItem('kind') === 'cafe' ? 'cafe' : 'an';
+const CAFE = 'Cafe / Đồ uống';
+// A place that serves both food and drinks appears under both.
+const isKind = (x, k) => k === 'cafe' ? x.tags.includes(CAFE) : !x.tags.includes(CAFE) || x.tags.some(t => t !== CAFE);
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -227,9 +240,9 @@ function show(list) {
 }
 function filter() {
   const q = plain($('q').value.trim()), a = $('area').value, t = $('tag').value, mine = $('mine').value;
-  const what = [$('q').value.trim(), t.split(/ \/ | \(/)[0]].filter(Boolean).join(' ') || 'quán ăn ngon';
+  const what = [$('q').value.trim(), t.split(/ \/ | \(/)[0]].filter(Boolean).join(' ') || (kind === 'cafe' ? 'quán cafe đẹp' : 'quán ăn ngon');
   $('findNew').href = mapsUrl([what, a === 'Chưa rõ' ? '' : a.split(' / ')[0], 'Hà Nội'].filter(Boolean).join(' '));
-  show(items.filter(x => (!a || x.area === a) && (!t || x.tags.includes(t)) &&
+  show(items.filter(x => isKind(x, kind) && (!a || x.area === a) && (!t || x.tags.includes(t)) &&
     (!mine || (mine === '0' ? !x.stars : x.stars >= +mine)) &&
     (!q || plain(x.name + ' ' + x.dish + ' ' + x.addr).includes(q))));
 }
@@ -237,6 +250,7 @@ function options(sel, label, values) {
   const old = sel.value;
   sel.replaceChildren(new Option(label, ''), ...[...new Set(values)].sort((a, b) => a.localeCompare(b, 'vi')).map(v => new Option(v)));
   sel.value = old;
+  if (sel.selectedIndex < 0) sel.value = '';
 }
 const REMOTE = 'https://raw.githubusercontent.com/Manh2806/an-gi-day/main/app/data.json';
 // A branch address on raw.githubusercontent can be 5 minutes old; a commit address never is.
@@ -260,10 +274,31 @@ function use(d) {
   items = d.items; updated = d.updated;
   $('mineRow').hidden = !items.some(x => x.stars);
   if ($('mineRow').hidden) $('mine').value = '';
-  options($('area'), 'Mọi khu vực', items.map(x => x.area));
-  options($('tag'), 'Mọi loại món', items.flatMap(x => x.tags));
+  scope();
+}
+// Counts and drop-down choices follow the section you are on.
+function scope() {
+  const mine = items.filter(x => isKind(x, kind));
+  document.querySelectorAll('.kinds button').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.kind === kind);
+    b.querySelector('small').textContent = items.filter(x => isKind(x, b.dataset.kind)).length;
+  });
+  options($('area'), 'Mọi khu vực', mine.map(x => x.area));
+  options($('tag'), 'Mọi loại món', mine.flatMap(x => x.tags).filter(t => t !== CAFE));
+  $('tag').hidden = kind === 'cafe';
+  if (kind === 'cafe') $('tag').value = '';
+  $('q').placeholder = kind === 'cafe' ? 'Tìm tên quán, đồ uống, đường...' : 'Tìm tên quán, món, đường...';
   filter();
 }
+document.querySelectorAll('.kinds button').forEach(b => b.onclick = () => {
+  if (b.dataset.kind === kind) return;
+  draw++; // stops a random draw still spinning in the other section
+  kind = b.dataset.kind;
+  try { localStorage.setItem('kind', kind); } catch (e) {}
+  scope();
+  scrollTo(0, 0);
+  arrive();
+});
 let current = '';
 async function load(manual) {
   if (manual) $('count').textContent = 'Đang cập nhật...';
@@ -273,7 +308,7 @@ async function load(manual) {
       use(d); current = text;
       try { localStorage.setItem('data', text); } catch (e) {}
     }
-    if (manual) $('count').textContent = 'Đã là bản mới nhất: ' + items.length + ' quán, cập nhật ' + updated;
+    if (manual) $('count').textContent = 'Đã là bản mới nhất: ' + found.length + ' quán, cập nhật ' + updated;
   } catch (e) {
     $('count').textContent = 'Chưa cập nhật được, đang dùng dữ liệu ngày ' + updated;
   }
