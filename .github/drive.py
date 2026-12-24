@@ -1,0 +1,60 @@
+import os, re, subprocess, time
+os.makedirs('shots', exist_ok=True)
+def sh(*a):
+    return subprocess.run(['adb', *a], capture_output=True, timeout=60).stdout
+def dump():
+    for _ in range(4):
+        sh('shell', 'uiautomator', 'dump', '/sdcard/d.xml')
+        x = sh('exec-out', 'cat', '/sdcard/d.xml').decode('utf-8', 'replace')
+        if '<node' in x:
+            return x
+        time.sleep(1)
+    return ''
+def find(text):
+    for n in re.findall(r'<node [^>]*>', dump()):
+        if re.search(r'(text|content-desc)="[^"]*' + text, n):
+            b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()))
+            return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+def wait(text, secs=25):
+    end = time.time() + secs
+    while time.time() < end:
+        p = find(text)
+        if p:
+            return p
+        time.sleep(1)
+def tap(text, secs=25):
+    p = wait(text, secs)
+    print('tap', text, p, flush=True)
+    if p:
+        sh('shell', 'input', 'tap', str(p[0]), str(p[1]))
+    return bool(p)
+def shot(name):
+    open(f'shots/{name}.png', 'wb').write(sh('exec-out', 'screencap', '-p'))
+ok = {}
+def launch():
+    sh('shell', 'am', 'force-stop', 'vn.angiday.app')
+    sh('shell', 'am', 'start', '-W', '-n', 'vn.angiday.app/.MainActivity')
+print(sh('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk'))
+launch()
+ok['list'] = bool(wait('527 qu'))
+ok['update offered'] = tap('phiên bản mới'); time.sleep(4)
+ok['update applied'] = bool(wait('527 qu')) and not find('phiên bản mới'); shot('1-updated')
+launch(); ok['kept after restart'] = bool(wait('527 qu')); time.sleep(4)
+ok['kept after restart'] &= not find('phiên bản mới')
+ok['photo'] = tap('Ảnh món'); time.sleep(7); shot('2-photo'); tap('Đóng')
+ok['maps opens'] = tap('Sao, đánh giá') and bool(wait('Mở app Google Maps')); time.sleep(10); shot('3-maps')
+ok['stay on web'] = tap('Ở lại web', 15); time.sleep(5); shot('4-place')
+sh('shell', 'wm', 'size', '1840x2000'); sh('shell', 'wm', 'density', '360'); time.sleep(5); shot('5-unfolded-maps')
+ok['panel kept on unfold'] = bool(find('Mở app Google Maps'))
+for _ in range(4):
+    if not find('Mở app Google Maps'):
+        break
+    sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(2)
+ok['back closes panel'] = bool(wait('Ảnh món', 10)) and not find('Mở app Google Maps')
+tap('Ảnh món'); time.sleep(6); shot('6-unfolded-photo')
+crash = sh('logcat', '-d', '-b', 'crash').decode('utf-8', 'replace')
+ok['no crash'] = 'vn.angiday' not in crash
+print(crash[-2500:] if not ok['no crash'] else '')
+for k, v in ok.items():
+    print('PASS' if v else 'FAIL', k)
+raise SystemExit(not all(ok.values()))

@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "angiday.invalid";
     private static final int MATCH = LayoutParams.MATCH_PARENT;
 
+    private UiUpdater ui;
     private LinearLayout panel;
     private WebView maps;
     private Uri mapsUrl;
@@ -33,17 +34,22 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        ui = new UiUpdater(this);
+        // Independent of the page, so a faulty page can still be replaced on the next start.
+        new Thread(ui::check).start();
         WebView web = newWebView();
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 if (!HOST.equals(u.getHost())) return null;
-                String name = u.getLastPathSegment();
-                String type = name != null && name.endsWith(".html") ? "text/html"
-                        : name != null && name.endsWith(".json") ? "application/json" : "image/png";
+                String name = String.valueOf(u.getLastPathSegment());
+                if (name.equals("index.html")) return reply("text/html", ui.page());
+                if (name.equals("ui-update"))
+                    return reply("application/json", ("{\"status\":\"" + ui.check() + "\"}").getBytes());
+                String type = name.endsWith(".json") ? "application/json" : "image/png";
                 try {
-                    return new WebResourceResponse(type, "utf-8", getAssets().open(String.valueOf(name)));
+                    return new WebResourceResponse(type, "utf-8", getAssets().open(name));
                 } catch (IOException e) {
                     return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null,
                             new ByteArrayInputStream(new byte[0]));
@@ -121,6 +127,10 @@ public class MainActivity extends Activity {
         LayoutParams p = panel.getLayoutParams();
         p.width = wide ? width / 2 : MATCH;
         panel.setLayoutParams(p);
+    }
+
+    private static WebResourceResponse reply(String type, byte[] body) {
+        return new WebResourceResponse(type, "utf-8", new ByteArrayInputStream(body));
     }
 
     private WebView newWebView() {

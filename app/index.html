@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#143a7a">
 <meta name="robots" content="noindex">
+<!-- Raise ui-build on every change: installed apps download this file when the number is higher.
+     Raise min-app only when the page needs a newer APK (its versionCode). -->
+<meta name="ui-build" content="2">
+<meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
 <style>
@@ -42,6 +46,7 @@ p{margin:4px 0;color:var(--mute);font-size:15px}
 .act button[aria-expanded=true]{background:var(--enamel);color:#fff}
 .act:empty{display:none}
 .detail iframe{display:block;width:100%;max-width:340px;height:min(600px,75vh);margin:12px auto 0;border:0;border-radius:8px;background:#000}
+#newUi{display:block;width:calc(100% - 32px);max-width:668px;margin:0 auto 12px;border-color:var(--link);color:var(--link);font-weight:700}
 #more{display:block;width:calc(100% - 32px);max-width:668px;margin:8px auto 24px;color:var(--link)}
 article{scroll-margin-top:124px}
 #pane{display:none}
@@ -71,6 +76,7 @@ article{scroll-margin-top:124px}
   <div class="row"><select id="area" aria-label="Khu vực"></select><select id="tag" aria-label="Loại món"></select></div>
 </div>
 <div class="sum"><p id="count" role="status">Đang tải...</p><button id="random">Chọn ngẫu nhiên</button></div>
+<button id="newUi" hidden>Có phiên bản mới, bấm để dùng</button>
 <main id="list"></main>
 <button id="more" hidden>Xem thêm</button>
 </div>
@@ -204,6 +210,16 @@ async function load(manual) {
     $('count').textContent = 'Chưa cập nhật được, đang dùng dữ liệu ngày ' + updated;
   }
 }
+// The app answers 'ui-update' itself: it downloads a newer copy of this page and says what it found.
+async function checkUi(manual) {
+  try {
+    const r = await fetch('ui-update', {cache: 'no-store'});
+    if (!r.ok) return;
+    const {status} = await r.json();
+    if (status === 'new') { if (manual) location.reload(); else $('newUi').hidden = false; }
+    if (status === 'apk' && manual) $('count').textContent = 'Có bản mới nhưng cần cài lại file APK.';
+  } catch (e) {}
+}
 // Show the saved (or bundled) list at once, then refresh from the network.
 async function start() {
   try {
@@ -214,14 +230,16 @@ async function start() {
 }
 ['q', 'area', 'tag'].forEach(id => $(id).addEventListener('input', () => { filter(); scrollTo(0, 0); }));
 $('more').onclick = page;
-$('reload').onclick = () => load(true);
+$('reload').onclick = async () => { await load(true); checkUi(true); };
+$('newUi').onclick = () => location.reload();
 $('random').onclick = () => {
   filter();
   if (found.length) show([found[Math.floor(Math.random() * found.length)]]);
 };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(false); checkUi(false); } });
 ['gkey', 'usage', 'placeIds'].forEach(k => localStorage.removeItem(k)); // left by versions 1.2 to 1.5
 start();
+checkUi(false);
 </script>
 </body>
 </html>
