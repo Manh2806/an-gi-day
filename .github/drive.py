@@ -38,6 +38,12 @@ def ui_build():
     m = re.search(rb'ui-build" content="(\d+)', sh('shell', 'run-as', 'vn.angiday.app', 'cat', 'files/index.html'))
     return m and int(m.group(1))
 print(sh('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk'))
+for _ in range(60):  # a freshly booted emulator can take a while to get online
+    if b'200' in sh('shell', 'curl -sI -m 5 https://raw.githubusercontent.com/Manh2806/an-gi-day/main/app/data.json | head -1'):
+        break
+    time.sleep(2)
+else:
+    print('emulator has no network')
 t = time.time(); launch()
 ok['list'] = bool(wait('quán, cập nhật', 60)); print('first list after', round(time.time() - t), 's')
 shot('0-first'); print('old page shown:', bool(find('BAN CU')), 'downloaded', ui_build())
