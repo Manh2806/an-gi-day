@@ -1,6 +1,9 @@
 *
 !.gitignore
 !/export.py
+!/dong-bo.py
+!/photos/
+!/photos/**
 !/cap-nhat.bat
 !/app/
 !/app/**
