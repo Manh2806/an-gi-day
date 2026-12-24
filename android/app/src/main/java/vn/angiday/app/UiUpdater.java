@@ -35,11 +35,20 @@ class UiUpdater {
     }
 
     /** "new": a page newer than the one on screen is ready; "apk": it needs a newer app; "same"; "error". */
-    synchronized String check() {
-        String result = "same";
+    String check() {
+        byte[] page = null;
         try {
-            byte[] page = download();
-            if (meta(page, "ui-build") > meta(best(), "ui-build")) {
+            page = download(); // outside the lock: page() must never wait for the network
+        } catch (IOException e) {
+            // offline: an earlier download may still be waiting to be shown
+        }
+        return keep(page);
+    }
+
+    private synchronized String keep(byte[] page) {
+        String result = page == null ? "error" : "same";
+        try {
+            if (page != null && meta(page, "ui-build") > meta(best(), "ui-build")) {
                 if (meta(page, "min-app") > appVersion()) result = "apk";
                 else save(page);
             }

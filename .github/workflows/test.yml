@@ -23,7 +23,7 @@ jobs:
             yes | sdkmanager --install emulator "$IMG" >/dev/null
             echo no | avdmanager create avd -n t -k "$IMG" -d pixel_6 --force
             nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >emu.log 2>&1 & ) &
-          sed -i 's/name="ui-build" content="[0-9]*"/name="ui-build" content="1"/' app/index.html
+          sed -i 's/name="ui-build" content="[0-9]*"/name="ui-build" content="1"/; s/<h1>[^<]*/<h1>BAN CU/' app/index.html
           GITHUB_RUN_NUMBER=9999 gradle -p android :app:assembleDebug --no-daemon -q
           wait
           adb start-server; sleep 3; tail -5 emu.log; adb devices
