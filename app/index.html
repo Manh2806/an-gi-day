@@ -3,54 +3,69 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#c0392b">
+<meta name="theme-color" content="#143a7a">
 <meta name="robots" content="noindex">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
 <style>
-:root{--bg:#f6f4f1;--card:#fff;--text:#1d1b19;--mute:#6d6762;--line:#e4dfd9;--red:#c0392b}
-@media (prefers-color-scheme:dark){:root{--bg:#151413;--card:#211f1d;--text:#f1eeea;--mute:#a9a29b;--line:#36322e}}
+/* Hanoi street plates: blue enamel, white rim, condensed lettering. Kumquat is kept for one button. */
+:root{color-scheme:light dark;--enamel:#1b4b9b;--enamel-deep:#143a7a;--ground:#e8eef4;--sheet:#fff;--ink:#13213d;--mute:#4f5d78;--line:#d3dce8;--link:#1b4b9b;--tint:#e6eefa;--kumquat:#ffc72c;--herb:#1d6b48;
+--sign:"Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif}
+@media (prefers-color-scheme:dark){:root{--enamel:#2558b0;--enamel-deep:#17397a;--ground:#0c162b;--sheet:#13203c;--ink:#edf2fb;--mute:#a7b5d2;--line:#26365a;--link:#a9c6ff;--tint:#1e3059;--herb:#86d9ae}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif}
-header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 12px 10px;z-index:1}
-h1{margin:0 0 8px;font-size:20px;color:var(--red)}
-input,select,button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-width:0}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.4 Roboto,system-ui,sans-serif}
+input,select,button{font:inherit;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;min-width:0;min-height:44px}
+::placeholder{color:var(--mute);opacity:1}
+:focus-visible{outline:3px solid var(--kumquat);outline-offset:2px}
 .row{display:flex;gap:8px;margin-top:8px}
-#count{margin:8px 0 0;font-size:13px;color:var(--mute)}
-main{padding:12px;max-width:700px;margin:auto}
-article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
-h2{margin:0;font-size:17px}
-p{margin:4px 0;color:var(--mute);font-size:14px}
-.price{color:var(--red);font-weight:600}
-.act{display:flex;gap:8px;margin-top:8px}
-.act a{flex:1;text-align:center;padding:9px;border-radius:9px;border:1px solid var(--red);color:var(--red);text-decoration:none;font-size:14px}
-.act a:first-child{background:var(--red);color:#fff}
-.act{flex-wrap:wrap}
-.act a{flex:1 1 30%}
-.tabs button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.top{background:var(--enamel-deep);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 0}
+.title{display:flex;align-items:center;justify-content:space-between}
+h1{margin:0;font:700 30px/1.1 var(--sign)}
+#reload{width:auto;background:none;border-color:rgba(255,255,255,.5);color:#fff;padding:6px 14px}
+.tabs{display:flex;gap:24px;margin-top:6px}
+.tabs button{width:auto;background:none;border:0;border-bottom:4px solid transparent;border-radius:0;padding:8px 0;color:#d3e0f7}
+.tabs button[aria-pressed=true]{color:#fff;font-weight:700;border-color:#fff}
+.find{position:sticky;top:0;z-index:1;background:var(--enamel);padding:12px 16px}
+.find input,.find select{border-color:transparent}
+.sum{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;max-width:700px;margin:auto}
+#count{margin:0}
+#random{flex:none;width:auto;background:var(--kumquat);border-color:var(--kumquat);color:#13213d;font-weight:700}
+main{max-width:700px;margin:auto}
+article{background:var(--sheet);padding:16px;border-bottom:8px solid var(--ground)}
+h2{margin:0;font:700 21px/1.2 var(--sign)}
+p{margin:4px 0;color:var(--mute);font-size:15px}
 .place{display:block;border:0;padding:0;background:none;border-radius:0;text-align:left}
-.hint{color:var(--red);font-size:13px}
-.detail iframe{display:block;width:100%;max-width:340px;height:min(600px,75vh);margin:10px auto 0;border:0;border-radius:12px;background:#000}
+.where{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 4px;font-size:14px;color:var(--mute)}
+.plate{background:var(--enamel);color:#fff;font:700 16px/1.25 var(--sign);padding:5px 10px;border-radius:5px;box-shadow:inset 0 0 0 2px var(--enamel),inset 0 0 0 3px rgba(255,255,255,.85)}
+.price{color:var(--herb);font-weight:700}
+.note{font-size:13px}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.act a,.act button{flex:1 1 28%;display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 8px;border:0;border-radius:8px;background:var(--tint);color:var(--link);text-decoration:none;font-size:15px;font-weight:500}
+.act button[aria-expanded=true]{background:var(--enamel);color:#fff}
+.act:empty{display:none}
+.detail iframe{display:block;width:100%;max-width:340px;height:min(600px,75vh);margin:12px auto 0;border:0;border-radius:8px;background:#000}
 .photos{display:flex;gap:8px;overflow-x:auto;margin-top:8px}
 .photos figure{margin:0;flex:0 0 75%}
-.photos img{display:block;width:100%;height:220px;object-fit:cover;border-radius:10px}
+.photos img{display:block;width:100%;height:220px;object-fit:cover;border-radius:8px}
 .photos figcaption{font-size:12px;color:var(--mute);margin-top:4px}
-.star{color:var(--text);font-weight:600}
+.star{color:var(--ink);font-weight:700}
 .star small{font-weight:400;color:var(--mute)}
-#setup{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px}
-#setup button{margin-top:8px}
+#setup{background:var(--sheet);padding:16px;max-width:700px;margin:auto}
+#setup button{margin-top:8px;background:var(--enamel);border-color:var(--enamel);color:#fff}
+#more{display:block;width:calc(100% - 32px);max-width:668px;margin:8px auto 24px;color:var(--link)}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header>
-  <h1>Ăn gì đây</h1>
-  <div class="row tabs" style="margin:0 0 8px"><button id="tabSaved" aria-pressed="true">Đã lưu</button><button id="tabMaps" aria-pressed="false">Google Maps</button></div>
-  <input id="q" type="search" placeholder="Tìm tên quán, món, đường...">
-  <div class="row"><select id="area" aria-label="Khu vực"></select><select id="tag" aria-label="Loại món"></select></div>
-  <div class="row"><button id="random">Chọn ngẫu nhiên</button><button id="reload">Cập nhật</button></div>
-  <p id="count">Đang tải...</p>
+<header class="top">
+  <div class="title"><h1>Ăn gì đây</h1><button id="reload">Cập nhật</button></div>
+  <div class="tabs"><button id="tabSaved" aria-pressed="true">Đã lưu</button><button id="tabMaps" aria-pressed="false">Google Maps</button></div>
 </header>
+<div class="find">
+  <input id="q" type="search" placeholder="Tìm tên quán, món, đường..." aria-label="Tìm quán">
+  <div class="row"><select id="area" aria-label="Khu vực"></select><select id="tag" aria-label="Loại món"></select></div>
+</div>
+<div class="sum"><p id="count" role="status">Đang tải...</p><button id="random">Chọn ngẫu nhiên</button></div>
 <section id="setup" hidden>
   <h2>Kết nối Google Maps</h2>
   <p>Dán API key của bạn (Places API New). Key chỉ lưu trên điện thoại này.</p>
@@ -80,7 +95,7 @@ const queryOf = x => (x.name + ' ' + x.addr + ' Hà Nội').replace(/\s+/g, ' ')
 function stars(p) {
   const e = el('p', '', 'star');
   e.append(p.rating ? '★ ' + p.rating.toLocaleString('vi') + ' ' : 'Chưa có đánh giá ',
-    el('small', (p.rating ? '(' + (p.userRatingCount || 0).toLocaleString('vi') + ' lượt) · ' : '· ') + 'Google Maps'));
+    el('small', (p.rating ? (p.userRatingCount || 0).toLocaleString('vi') + ' lượt đánh giá trên ' : 'trên ') + 'Google Maps'));
   return e;
 }
 function googleLinks(p) {
@@ -91,20 +106,20 @@ function googleLinks(p) {
 }
 // Tapping a card opens its details; only one stays open so only one player runs.
 let closeOpen = null;
-function expandable(c, top, fill) {
-  const hint = el('p', 'Bấm để xem ảnh món', 'hint');
-  top.append(hint);
-  top.setAttribute('aria-expanded', 'false');
-  top.onclick = () => {
+function expandable(c, top, act, label, fill) {
+  const see = el('button', label), both = [top, see];
+  act.prepend(see);
+  both.forEach(b => b.setAttribute('aria-expanded', 'false'));
+  top.onclick = see.onclick = () => {
     const wasOpen = top.getAttribute('aria-expanded') === 'true';
     if (closeOpen) closeOpen();
     if (wasOpen) return;
     const box = el('div', '', 'detail');
     c.append(box);
-    top.setAttribute('aria-expanded', 'true'); hint.textContent = 'Bấm để thu gọn';
+    both.forEach(b => b.setAttribute('aria-expanded', 'true')); see.textContent = 'Thu gọn';
     closeOpen = () => {
       box.remove(); closeOpen = null;
-      top.setAttribute('aria-expanded', 'false'); hint.textContent = 'Bấm để xem ảnh món';
+      both.forEach(b => b.setAttribute('aria-expanded', 'false')); see.textContent = label;
     };
     fill(box);
   };
@@ -118,22 +133,28 @@ async function photos(p, box) {
       const m = await google(ph.name + '/media?maxWidthPx=800&skipHttpRedirect=true', '', null, 'photos');
       const f = el('figure', ''), img = el('img', ''), who = (ph.authorAttributions || [])[0];
       img.src = m.photoUri; img.alt = 'Ảnh ' + p.displayName.text;
-      f.append(img, el('figcaption', 'Ảnh: ' + (who ? who.displayName + ' · ' : '') + 'Google Maps'));
+      f.append(img, el('figcaption', 'Ảnh: ' + (who ? who.displayName + ', ' : '') + 'Google Maps'));
       strip.append(f);
     } catch (e) { box.append(el('p', e.message)); return; }
   }
 }
+function where(addr, area) {
+  const w = el('div', '', 'where');
+  w.append(el('span', addr || 'Chưa có địa chỉ', addr ? 'plate' : ''));
+  if (area && area !== 'Chưa rõ') w.append(el('span', area));
+  return w;
+}
 function card(x) {
   if (x.google) return googleCard(x.google);
   const c = el('article', ''), q = queryOf(x), top = el('button', '', 'place');
-  top.append(el('h2', x.name), el('p', x.dish), el('p', (x.addr || 'Chưa có địa chỉ') + ' · ' + x.area));
+  top.append(el('h2', x.name), el('p', x.dish), where(x.addr, x.area));
   if (x.price) top.append(el('p', x.price, 'price'));
-  if (x.note) top.append(el('p', 'Địa chỉ: ' + x.note));
-  const act = el('div', '', 'act'), go = btn('Mở Google Maps', mapsUrl(q, placeIds[q]));
+  if (x.note) top.append(el('p', 'Địa chỉ lấy từ ' + x.note, 'note'));
+  const act = el('div', '', 'act'), go = btn('Google Maps', mapsUrl(q, placeIds[q]));
   act.append(go);
-  if (x.link.startsWith('https://')) act.append(btn('Mở TikTok', x.link));
+  if (x.link.startsWith('https://')) act.append(btn('TikTok', x.link));
   c.append(top, act);
-  expandable(c, top, async box => {
+  expandable(c, top, act, 'Ảnh món', async box => {
     // Generic entries ("xem video") have no real name to look up.
     if (apiKey && x.addr && !/\(xem /.test(x.name)) {
       const g = el('div', '');
@@ -159,10 +180,10 @@ function card(x) {
 }
 function googleCard(p) {
   const c = el('article', ''), top = el('button', '', 'place'), act = el('div', '', 'act');
-  top.append(el('h2', p.displayName.text), stars(p), el('p', p.formattedAddress || ''));
-  act.append(btn('Mở Google Maps', mapsUrl(p.displayName.text, p.id)), ...googleLinks(p));
+  top.append(el('h2', p.displayName.text), stars(p), where(p.formattedAddress));
+  act.append(btn('Google Maps', mapsUrl(p.displayName.text, p.id)), ...googleLinks(p));
   c.append(top, act);
-  expandable(c, top, box => p.photos && p.photos.length ? photos(p, box) : box.append(el('p', 'Quán này chưa có ảnh.')));
+  expandable(c, top, act, 'Xem ảnh', box => p.photos && p.photos.length ? photos(p, box) : box.append(el('p', 'Quán này chưa có ảnh.')));
   return c;
 }
 
@@ -255,8 +276,8 @@ function show(list) {
   closeOpen = null;
   $('list').replaceChildren();
   $('count').textContent = mode === 'maps'
-    ? list.length + ' quán từ 3 sao, từ 10 lượt đánh giá · Google Maps'
-    : list.length + ' quán · dữ liệu ngày ' + updated;
+    ? list.length + ' quán trên Google Maps, từ 3 sao và 10 lượt đánh giá'
+    : list.length + ' quán, cập nhật ' + updated;
   page();
 }
 function filter() {
@@ -293,7 +314,7 @@ async function load(manual) {
       use(d); current = text;
       try { localStorage.setItem('data', text); } catch (e) {}
     }
-    if (manual) $('count').textContent = 'Đã là bản mới nhất · ' + items.length + ' quán · ngày ' + updated;
+    if (manual) $('count').textContent = 'Đã là bản mới nhất: ' + items.length + ' quán, cập nhật ' + updated;
   } catch (e) {
     if (mode === 'saved') $('count').textContent = 'Chưa cập nhật được, đang dùng dữ liệu ngày ' + updated;
   }
