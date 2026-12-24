@@ -22,9 +22,7 @@ input,select,button{font:inherit;color:var(--ink);background:var(--sheet);border
 .title{display:flex;align-items:center;justify-content:space-between}
 h1{margin:0;font:700 30px/1.1 var(--sign)}
 #reload{width:auto;background:none;border-color:rgba(255,255,255,.5);color:#fff;padding:6px 14px}
-.tabs{display:flex;gap:24px;margin-top:6px}
-.tabs button{width:auto;background:none;border:0;border-bottom:4px solid transparent;border-radius:0;padding:8px 0;color:#d3e0f7}
-.tabs button[aria-pressed=true]{color:#fff;font-weight:700;border-color:#fff}
+#findNew{display:block;margin-top:8px;padding:10px 0 12px;color:#fff;text-underline-offset:4px}
 .find{position:sticky;top:0;z-index:1;background:var(--enamel);padding:12px 16px}
 .find input,.find select{border-color:transparent}
 .sum{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;max-width:700px;margin:auto}
@@ -44,14 +42,6 @@ p{margin:4px 0;color:var(--mute);font-size:15px}
 .act button[aria-expanded=true]{background:var(--enamel);color:#fff}
 .act:empty{display:none}
 .detail iframe{display:block;width:100%;max-width:340px;height:min(600px,75vh);margin:12px auto 0;border:0;border-radius:8px;background:#000}
-.photos{display:flex;gap:8px;overflow-x:auto;margin-top:8px}
-.photos figure{margin:0;flex:0 0 75%}
-.photos img{display:block;width:100%;height:220px;object-fit:cover;border-radius:8px}
-.photos figcaption{font-size:12px;color:var(--mute);margin-top:4px}
-.star{color:var(--ink);font-weight:700}
-.star small{font-weight:400;color:var(--mute)}
-#setup{background:var(--sheet);padding:16px;max-width:700px;margin:auto}
-#setup button{margin-top:8px;background:var(--enamel);border-color:var(--enamel);color:#fff}
 #more{display:block;width:calc(100% - 32px);max-width:668px;margin:8px auto 24px;color:var(--link)}
 article{scroll-margin-top:124px}
 #pane{display:none}
@@ -74,19 +64,13 @@ article{scroll-margin-top:124px}
 <div id="left">
 <header class="top">
   <div class="title"><h1>Ăn gì đây</h1><button id="reload">Cập nhật</button></div>
-  <div class="tabs"><button id="tabSaved" aria-pressed="true">Đã lưu</button><button id="tabMaps" aria-pressed="false">Google Maps</button></div>
+  <a id="findNew" target="_blank" rel="noopener">Tìm quán mới trên Google Maps</a>
 </header>
 <div class="find">
   <input id="q" type="search" placeholder="Tìm tên quán, món, đường..." aria-label="Tìm quán">
   <div class="row"><select id="area" aria-label="Khu vực"></select><select id="tag" aria-label="Loại món"></select></div>
 </div>
 <div class="sum"><p id="count" role="status">Đang tải...</p><button id="random">Chọn ngẫu nhiên</button></div>
-<section id="setup" hidden>
-  <h2>Kết nối Google Maps</h2>
-  <p>Dán API key của bạn (Places API New). Key chỉ lưu trên điện thoại này.</p>
-  <input id="key" type="password" autocomplete="off" placeholder="API key" aria-label="API key">
-  <button id="saveKey">Lưu key</button>
-</section>
 <main id="list"></main>
 <button id="more" hidden>Xem thêm</button>
 </div>
@@ -107,20 +91,9 @@ function btn(label, href) {
   a.href = href; a.target = '_blank'; a.rel = 'noopener';
   return a;
 }
-const mapsUrl = (q, id) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) + (id ? '&query_place_id=' + encodeURIComponent(id) : '');
+// The app opens these in its own Google Maps panel, so stars and reviews need no API key.
+const mapsUrl = q => 'https://www.google.com/maps/search/?api=1&hl=vi&query=' + encodeURIComponent(q);
 const queryOf = x => (x.name + ' ' + x.addr + ' Hà Nội').replace(/\s+/g, ' ').trim();
-function stars(p) {
-  const e = el('p', '', 'star');
-  e.append(p.rating ? '★ ' + p.rating.toLocaleString('vi') + ' ' : 'Chưa có đánh giá ',
-    el('small', (p.rating ? (p.userRatingCount || 0).toLocaleString('vi') + ' lượt đánh giá trên ' : 'trên ') + 'Google Maps'));
-  return e;
-}
-function googleLinks(p) {
-  const out = [], l = p.googleMapsLinks || {};
-  if (/^https:/.test(l.photosUri)) out.push(btn('Ảnh / Menu', l.photosUri));
-  if (/^https?:/.test(p.websiteUri)) out.push(btn('Web quán', p.websiteUri.replace(/^http:/, 'https:')));
-  return out;
-}
 // Tapping a card opens its details; only one stays open so only one player runs.
 let closeOpen = null, placeOpen = null;
 const wide = matchMedia('(min-width:600px)');
@@ -153,20 +126,6 @@ function expandable(c, top, act, label, fill) {
     fill(box);
   };
 }
-async function photos(p, box) {
-  const strip = el('div', '', 'photos');
-  box.append(strip);
-  for (const ph of (p.photos || []).slice(0, 3)) {
-    if (!box.isConnected) return;
-    try {
-      const m = await google(ph.name + '/media?maxWidthPx=800&skipHttpRedirect=true', '', null, 'photos');
-      const f = el('figure', ''), img = el('img', ''), who = (ph.authorAttributions || [])[0];
-      img.src = m.photoUri; img.alt = 'Ảnh ' + p.displayName.text;
-      f.append(img, el('figcaption', 'Ảnh: ' + (who ? who.displayName + ', ' : '') + 'Google Maps'));
-      strip.append(f);
-    } catch (e) { box.append(el('p', e.message)); return; }
-  }
-}
 function where(addr, area) {
   const w = el('div', '', 'where');
   w.append(el('span', addr || 'Chưa có địa chỉ', addr ? 'plate' : ''));
@@ -174,29 +133,15 @@ function where(addr, area) {
   return w;
 }
 function card(x) {
-  if (x.google) return googleCard(x.google);
   const c = el('article', ''), q = queryOf(x), top = el('button', '', 'place');
   top.append(el('h2', x.name), el('p', x.dish), where(x.addr, x.area));
   if (x.price) top.append(el('p', x.price, 'price'));
   if (x.note) top.append(el('p', 'Địa chỉ lấy từ ' + x.note, 'note'));
-  const act = el('div', '', 'act'), go = btn('Google Maps', mapsUrl(q, placeIds[q]));
-  act.append(go);
+  const act = el('div', '', 'act');
+  act.append(btn('Sao, đánh giá', mapsUrl(q)));
   if (x.link.startsWith('https://')) act.append(btn('TikTok', x.link));
   c.append(top, act);
-  expandable(c, top, act, 'Ảnh món', async box => {
-    // Generic entries ("xem video") have no real name to look up.
-    if (apiKey && x.addr && !/\(xem /.test(x.name)) {
-      const g = el('div', '');
-      g.append(el('p', 'Đang hỏi Google...'));
-      box.append(g);
-      lookup(q).then(p => {
-        const links = el('div', '', 'act');
-        links.append(...googleLinks(p));
-        g.replaceChildren(stars(p), el('p', 'Google tìm thấy: ' + p.displayName.text + ', ' + p.formattedAddress), links);
-        go.href = mapsUrl(p.displayName.text, p.id);
-        return photos(p, g);
-      }).catch(e => g.replaceChildren(el('p', e.message)));
-    }
+  expandable(c, top, act, 'Ảnh món', box => {
     const id = (x.link.match(/\/(?:video|photo)\/(\d+)/) || [])[1];
     if (id) {
       const f = el('iframe', '');
@@ -207,111 +152,22 @@ function card(x) {
   });
   return c;
 }
-function googleCard(p) {
-  const c = el('article', ''), top = el('button', '', 'place'), act = el('div', '', 'act');
-  top.append(el('h2', p.displayName.text), stars(p), where(p.formattedAddress));
-  act.append(btn('Google Maps', mapsUrl(p.displayName.text, p.id)), ...googleLinks(p));
-  c.append(top, act);
-  expandable(c, top, act, 'Xem ảnh', box => p.photos && p.photos.length ? photos(p, box) : box.append(el('p', 'Quán này chưa có ảnh.')));
-  return c;
-}
-
-// --- Google Places, asked live. Google's terms allow storing only place IDs, so ratings stay in memory.
-const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-};
-let apiKey = store.get('gkey', ''), placeIds = store.get('placeIds', {});
-const LIMIT = 900; // per kind and month, below Google's 1000 free Enterprise calls
-function quota() {
-  const month = new Date().toISOString().slice(0, 7), u = store.get('usage', {});
-  return u.month === month ? u : {month, search: 0, details: 0, photos: 0};
-}
-async function google(path, mask, body, kind) {
-  if (kind) {
-    const u = quota();
-    if (u[kind] >= LIMIT) throw new Error('Đã hết ' + LIMIT + ' lượt miễn phí tháng này.');
-    u[kind] = (u[kind] || 0) + 1; store.set('usage', u);
-  }
-  let r;
-  try {
-    r = await fetch('https://places.googleapis.com/v1/' + path, {
-      method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
-      headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey, ...(mask && {'X-Goog-FieldMask': mask}),
-        'X-Android-Package': 'vn.angiday.app', 'X-Android-Cert': '8AF570D7B32F3ECF58A5ADEE4D546CF5180E37A2'}
-    });
-  } catch (e) { throw new Error('Không có mạng.'); }
-  if (r.ok) return r.json();
-  if (r.status === 429) throw new Error('Google báo hết lượt, thử lại sau.');
-  if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error('Google từ chối API key (lỗi ' + r.status + ').');
-  throw new Error('Google báo lỗi ' + r.status + '.');
-}
-const FIELDS = ['id', 'displayName', 'formattedAddress', 'rating', 'userRatingCount', 'websiteUri', 'googleMapsLinks.photosUri', 'photos'];
-const HANOI = {circle: {center: {latitude: 21.0285, longitude: 105.8342}, radius: 25000}};
-async function lookup(q) {
-  if (!placeIds[q]) {
-    const d = await google('places:searchText', 'places.id', {textQuery: q, languageCode: 'vi', regionCode: 'VN', pageSize: 1, locationBias: HANOI});
-    if (!d.places || !d.places.length) throw new Error('Google không tìm thấy quán này.');
-    placeIds[q] = d.places[0].id; store.set('placeIds', placeIds);
-  }
-  return google('places/' + placeIds[q] + '?languageCode=vi&regionCode=VN', FIELDS.join(','), null, 'details');
-}
-const FOOD = /restaurant|food|cafe|coffee|bakery|\bbar\b|pub|tea_house|dessert|ice_cream|meal_|confectionery|juice/;
-let mode = 'saved', results = [], nextToken = '', lastBody = null, seq = 0;
-async function explore(more) {
-  const my = ++seq;
-  $('setup').hidden = !!apiKey;
-  if (!apiKey) { show([]); $('count').textContent = 'Cần API key để xem quán từ Google Maps.'; return; }
-  if (!more) {
-    const area = $('area').value === 'Chưa rõ' ? '' : $('area').value.split(' / ')[0];
-    const what = [$('q').value.trim(), $('tag').value.split(' / ')[0].split(' (')[0]].filter(Boolean).join(' ') || 'quán ăn ngon';
-    lastBody = {textQuery: [what, area, 'Hà Nội'].filter(Boolean).join(' '), languageCode: 'vi', regionCode: 'VN', pageSize: 20, minRating: 3, locationBias: HANOI};
-    results = []; nextToken = '';
-  }
-  $('count').textContent = 'Đang hỏi Google Maps...';
-  $('more').hidden = true;
-  try {
-    const d = await google('places:searchText', FIELDS.concat('types').map(f => 'places.' + f).join(',') + ',nextPageToken',
-      nextToken ? {...lastBody, pageToken: nextToken} : lastBody, 'search');
-    if (my !== seq || mode !== 'maps') return;
-    const seen = new Set(results.map(x => x.google.id));
-    results.push(...(d.places || []).filter(p => p.rating >= 3 && p.userRatingCount >= 10 && !seen.has(p.id) &&
-      (p.types || []).some(t => FOOD.test(t))).map(p => ({google: p})));
-    nextToken = d.nextPageToken || '';
-    show(results);
-  } catch (e) {
-    if (my !== seq || mode !== 'maps') return;
-    show(results);
-    $('count').textContent = e.message;
-    $('setup').hidden = !/API key/.test(e.message);
-  }
-}
-function setMode(m) {
-  mode = m; seq++;
-  $('tabSaved').setAttribute('aria-pressed', m === 'saved');
-  $('tabMaps').setAttribute('aria-pressed', m === 'maps');
-  $('reload').textContent = m === 'maps' ? 'Tìm' : 'Cập nhật';
-  $('setup').hidden = true;
-  scrollTo(0, 0);
-  if (m === 'maps') explore(); else filter();
-}
 function page() {
   found.slice(shown, shown + 40).forEach(x => $('list').append(card(x)));
   shown += 40;
-  $('more').hidden = shown >= found.length && !(mode === 'maps' && found === results && nextToken);
+  $('more').hidden = shown >= found.length;
 }
 function show(list) {
   found = list; shown = 0;
   if (closeOpen) closeOpen();
   $('list').replaceChildren();
-  $('count').textContent = mode === 'maps'
-    ? list.length + ' quán trên Google Maps, từ 3 sao và 10 lượt đánh giá'
-    : list.length + ' quán, cập nhật ' + updated;
+  $('count').textContent = list.length + ' quán, cập nhật ' + updated;
   page();
 }
 function filter() {
-  if (mode !== 'saved') return;
   const q = plain($('q').value.trim()), a = $('area').value, t = $('tag').value;
+  const what = [$('q').value.trim(), t.split(/ \/ | \(/)[0]].filter(Boolean).join(' ') || 'quán ăn ngon';
+  $('findNew').href = mapsUrl([what, a === 'Chưa rõ' ? '' : a.split(' / ')[0], 'Hà Nội'].filter(Boolean).join(' '));
   show(items.filter(x => (!a || x.area === a) && (!t || x.tags.includes(t)) &&
     (!q || plain(x.name + ' ' + x.dish + ' ' + x.addr).includes(q))));
 }
@@ -345,7 +201,7 @@ async function load(manual) {
     }
     if (manual) $('count').textContent = 'Đã là bản mới nhất: ' + items.length + ' quán, cập nhật ' + updated;
   } catch (e) {
-    if (mode === 'saved') $('count').textContent = 'Chưa cập nhật được, đang dùng dữ liệu ngày ' + updated;
+    $('count').textContent = 'Chưa cập nhật được, đang dùng dữ liệu ngày ' + updated;
   }
 }
 // Show the saved (or bundled) list at once, then refresh from the network.
@@ -357,22 +213,14 @@ async function start() {
   load(false);
 }
 ['q', 'area', 'tag'].forEach(id => $(id).addEventListener('input', () => { filter(); scrollTo(0, 0); }));
-['q', 'area', 'tag'].forEach(id => $(id).addEventListener('change', () => { if (mode === 'maps') explore(); }));
-$('more').onclick = () => shown < found.length ? page() : explore(true);
-$('reload').onclick = () => mode === 'maps' ? explore() : load(true);
-$('tabSaved').onclick = () => setMode('saved');
-$('tabMaps').onclick = () => setMode('maps');
-$('saveKey').onclick = () => {
-  const k = $('key').value.trim();
-  if (!k) return;
-  apiKey = k; store.set('gkey', k); $('key').value = '';
-  explore();
-};
+$('more').onclick = page;
+$('reload').onclick = () => load(true);
 $('random').onclick = () => {
-  if (mode === 'maps') found = results; else filter();
+  filter();
   if (found.length) show([found[Math.floor(Math.random() * found.length)]]);
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false); });
+['gkey', 'usage', 'placeIds'].forEach(k => localStorage.removeItem(k)); // left by versions 1.2 to 1.5
 start();
 </script>
 </body>
