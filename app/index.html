@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="5">
+<meta name="ui-build" content="6">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -62,7 +62,8 @@ p{margin:4px 0;color:var(--mute);font-size:15px}
 .act button[aria-expanded=true]{background:var(--enamel);color:#fff}
 .act:empty{display:none}
 .detail iframe{display:block;width:100%;max-width:340px;height:min(600px,75vh);margin:12px auto 0;border:0;border-radius:8px;background:#000}
-#newUi{display:block;width:calc(100% - 32px);max-width:668px;margin:0 auto 12px;border-color:var(--link);color:var(--link);font-weight:700}
+#newUi,#newApk{display:block;width:calc(100% - 32px);max-width:668px;margin:0 auto 12px;border-color:var(--link);color:var(--link);font-weight:700}
+#newApk{padding:11px 12px;border-radius:8px;background:var(--enamel);color:#fff;text-align:center;text-decoration:none}
 #more{display:block;width:calc(100% - 32px);max-width:668px;margin:8px auto 24px;color:var(--link)}
 article{scroll-margin-top:124px}
 #pane{display:none}
@@ -93,6 +94,7 @@ article{scroll-margin-top:124px}
   <div class="row" id="mineRow" hidden><select id="mine" aria-label="Đánh giá của tôi"><option value="">Mọi quán</option><option value="5">Tôi chấm 5 sao</option><option value="4">Tôi chấm từ 4 sao</option><option value="1">Đã chấm sao</option><option value="0">Chưa chấm sao</option></select></div>
 </div>
 <div class="sum"><p id="count" role="status">Đang tải...</p><button id="random">Chọn ngẫu nhiên</button></div>
+<a id="newApk" hidden href="https://github.com/Manh2806/an-gi-day/releases/latest/download/AnGiDay.apk" target="_blank" rel="noopener">Có bản app mới, bấm để tải APK</a>
 <button id="newUi" hidden>Có phiên bản mới, bấm để dùng</button>
 <main id="list"></main>
 <button id="more" hidden>Xem thêm</button>
@@ -265,14 +267,21 @@ async function load(manual) {
     $('count').textContent = 'Chưa cập nhật được, đang dùng dữ liệu ngày ' + updated;
   }
 }
+// Releases are only made when the Android part changes; tags look like v12.
+async function checkApk(app) {
+  try {
+    const r = await fetch('https://api.github.com/repos/Manh2806/an-gi-day/releases/latest');
+    if (r.ok) $('newApk').hidden = !(+(await r.json()).tag_name.slice(1) > app);
+  } catch (e) {}
+}
 // The app answers 'ui-update' itself: it downloads a newer copy of this page and says what it found.
 async function checkUi(manual) {
   try {
     const r = await fetch('ui-update', {cache: 'no-store'});
     if (!r.ok) return;
-    const {status} = await r.json();
+    const {status, app = 0} = await r.json(); // versions before 1.12 do not report their number
+    checkApk(app);
     if (status === 'new') { if (manual) location.reload(); else $('newUi').hidden = false; }
-    if (status === 'apk' && manual) $('count').textContent = 'Có bản mới nhưng cần cài lại file APK.';
   } catch (e) {}
 }
 // Show the saved (or bundled) list at once, then refresh from the network.

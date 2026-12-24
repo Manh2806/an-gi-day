@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
                 String name = String.valueOf(u.getLastPathSegment());
                 if (name.equals("index.html")) return reply("text/html", ui.page());
                 if (name.equals("ui-update"))
-                    return reply("application/json", ("{\"status\":\"" + ui.check() + "\"}").getBytes());
+                    return reply("application/json", ("{\"status\":\"" + ui.check() + "\",\"app\":" + ui.appVersion() + "}").getBytes());
                 String type = name.endsWith(".json") ? "application/json" : "image/png";
                 try {
                     return new WebResourceResponse(type, "utf-8", getAssets().open(name));

@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['android/**', 'app/index.html', '.github/workflows/apk.yml']
+    paths: ['android/**', '.github/workflows/apk.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,3 +30,6 @@ jobs:
           unzip -l AnGiDay.apk | grep assets
       - uses: actions/upload-artifact@v4
         with: { name: AnGiDay, path: AnGiDay.apk }
+      # the app compares this tag with its own versionCode and offers the download
+      - run: gh release create "v$GITHUB_RUN_NUMBER" AnGiDay.apk --target "$GITHUB_SHA" --title "An gi day 1.$GITHUB_RUN_NUMBER" --notes "Tai AnGiDay.apk va cai de len ban cu."
+        env: { GH_TOKEN: '${{ github.token }}' }

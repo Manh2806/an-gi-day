@@ -119,7 +119,7 @@ class UiUpdater {
         return m.find() ? Integer.parseInt(m.group(1)) : 0;
     }
 
-    private long appVersion() {
+    long appVersion() {
         try {
             return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionCode;
         } catch (PackageManager.NameNotFoundException e) {
