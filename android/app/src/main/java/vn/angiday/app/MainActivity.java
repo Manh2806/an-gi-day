@@ -18,6 +18,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "angiday.invalid";
 
     private UiUpdater ui;
+    private WebView web;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -25,7 +26,7 @@ public class MainActivity extends Activity {
         ui = new UiUpdater(this);
         // Independent of the page, so a faulty page can still be replaced on the next start.
         new Thread(ui::check).start();
-        WebView web = new WebView(this);
+        web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.setWebViewClient(new WebViewClient() {
@@ -60,6 +61,13 @@ public class MainActivity extends Activity {
 
         setContentView(web);
         web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    // The page puts its filter sheet and random draw in the history: Back closes them first.
+    @Override
+    public void onBackPressed() {
+        if (web.canGoBack()) web.goBack();
+        else super.onBackPressed();
     }
 
     private static WebResourceResponse reply(String type, byte[] body) {
