@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="12">
+<meta name="ui-build" content="13">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -139,6 +139,8 @@ const isKind = (x, k) => k === 'cafe' ? x.tags.includes(CAFE) : !x.tags.includes
 
 // Bữa phụ: snacks, sweets, snails. Bánh cuốn, bánh xèo and bánh mì count as both.
 const SNACK = ['Ăn vặt', 'Chè / Tráng miệng / Bánh ngọt', 'Ốc / Hải sản'], BOTH = 'Bánh mặn (cuốn, xèo, gối...)';
+// Dish types offered for a meal; a place serving both must not bring the other meal's types along.
+const tagFits = (t, m) => !m || t === BOTH || t === 'Khác' || SNACK.includes(t) === (m === 'snack');
 let meal = '';
 function isMeal(x, m) {
   if (!m) return true;
@@ -322,7 +324,7 @@ function scope() {
     b.querySelector('small').textContent = listOf(b.dataset.kind).length;
   });
   options($('area'), 'Mọi khu vực', mine.map(x => x.area));
-  options($('tag'), 'Mọi loại món', mine.filter(x => kind === 'cafe' || isMeal(x, meal)).flatMap(x => x.tags).filter(t => t !== CAFE));
+  options($('tag'), 'Mọi loại món', mine.filter(x => kind === 'cafe' || isMeal(x, meal)).flatMap(x => x.tags).filter(t => t !== CAFE && tagFits(t, meal)));
   $('tag').hidden = $('meals').hidden = kind === 'cafe';
   document.querySelectorAll('.meals button').forEach(b => b.setAttribute('aria-pressed', b.dataset.meal === meal));
   if (kind === 'cafe') $('tag').value = '';
