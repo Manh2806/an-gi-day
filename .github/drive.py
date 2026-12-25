@@ -57,7 +57,11 @@ for _ in range(4):
 ok['back returns'] = 'vn.angiday' in front()
 sh('shell', 'wm', 'size', '1840x2000'); sh('shell', 'wm', 'density', '360'); time.sleep(5)
 tap('Ảnh món'); time.sleep(6); shot('6-unfolded-photo')
-tap('Đóng'); ok['random'] = tap('Chọn ngẫu nhiên'); time.sleep(5); shot('7-random')
+tap('Đóng'); tap('Lọc'); ok['filter sheet'] = bool(wait('Khu vực', 10)); shot('7a-sheet')
+sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(3)
+ok['back closes sheet'] = 'vn.angiday' in front() and not find('Khu vực')
+tap('Chọn ngẫu nhiên'); time.sleep(3); shot('7-random')
+ok['random'] = tap('Chọn quán này'); time.sleep(4); shot('7b-taken')
 ok['one drawn'] = dump().count('Ảnh món') == 1
 open('shots/logcat.txt', 'wb').write(sh('logcat', '-d', '-b', 'all', '-t', '40000'))
 crash = sh('logcat', '-d', '-b', 'crash').decode('utf-8', 'replace')

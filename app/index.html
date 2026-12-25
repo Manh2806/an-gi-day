@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="13">
+<meta name="ui-build" content="14">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -44,15 +44,61 @@ article{transition:background-color .25s}
 .plate{transform-origin:50% 0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .find{position:sticky;top:0;z-index:1;background:var(--enamel);padding:12px 16px}
-.find input,.find select{border-color:transparent}
-/* The two sections, as a pair of street signs: the one you are on is the lit, white one. */
-.kinds{display:flex;gap:10px;margin-bottom:10px}
-.kinds button{display:flex;align-items:baseline;justify-content:center;gap:8px;min-height:56px;padding:8px;border:0;border-radius:8px;background:var(--enamel-deep);color:#fff;font:700 28px/1.2 var(--sign);box-shadow:inset 0 0 0 2px var(--enamel-deep),inset 0 0 0 3px rgba(255,255,255,.45)}
+.find input,#openSheet{border-color:transparent}
+/* Section and meal switches: one white plate slides along the strip to whatever is chosen. */
+.strip{--n:3;--i:0;position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;margin-bottom:8px;padding:4px;border-radius:10px;background:var(--enamel-deep)}
+.kinds{--n:2}
+.strip button{position:relative;padding:6px 4px;border:0;border-radius:7px;background:none;color:#fff;transition:transform .35s cubic-bezier(.3,1.8,.5,1),color .2s}
+.strip button[aria-pressed=true]{color:#143a7a;font-weight:700}
+.kinds button{display:flex;align-items:baseline;justify-content:center;gap:8px;min-height:52px;font:700 28px/1.2 var(--sign)}
 .kinds small{font:400 15px/1 Roboto,system-ui,sans-serif}
-/* Main meal or a bite in between: three equal stops on one strip. */
-.meals{display:flex;gap:4px;margin-bottom:8px;padding:4px;border-radius:10px;background:var(--enamel-deep)}
-.meals button{padding:6px 4px;border:0;border-radius:7px;background:none;color:#fff}
-.meals button[aria-pressed=true]{background:#fff;color:#143a7a;font-weight:700}
+.thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px - (var(--n) - 1)*4px)/var(--n));border-radius:7px;background:#fff;transform:translateX(calc(var(--i)*(100% + 4px)));transition:transform .38s cubic-bezier(.3,1.35,.5,1)}
+.kinds .thumb{box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #143a7a}
+#openSheet{flex:none;width:auto;font-weight:700}
+#openSheet.has{background:var(--kumquat);color:#13213d}
+.picked{display:flex;flex-wrap:wrap;gap:8px;max-width:700px;margin:auto;padding:12px 16px 0}
+.picked button{width:auto;border:0;background:var(--tint);color:var(--link);font-size:15px}
+/* Filter sheet, pulled up from the bottom edge. */
+html.locked{overflow:hidden}
+dialog{border:0;padding:0;color:var(--ink);background:var(--sheet)}
+dialog::backdrop{background:rgba(8,16,36,.6)}
+#sheet{position:fixed;top:auto;right:0;bottom:0;left:0;width:100%;max-width:600px;max-height:86vh;margin:0 auto;border-radius:16px 16px 0 0;overflow:hidden}
+#sheet[open]{display:flex;flex-direction:column}
+.grab{flex:none;display:flex;align-items:center;justify-content:space-between;position:relative;padding:22px 16px 8px;touch-action:none}
+.grab::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--line)}
+.grab h2{font-size:24px}
+.grab button{width:auto;border:0;background:none;color:var(--link)}
+.groups{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 16px}
+.groups h3{margin:12px 0 8px;font:700 17px/1.3 Roboto,system-ui,sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{width:auto;padding:8px 12px;border-color:transparent;background:var(--tint)}
+.chips button small{margin-left:6px;font-size:13px;color:var(--mute)}
+.chips button.none{opacity:.55}
+.chips button[aria-pressed=true]{opacity:1;background:var(--enamel);color:#fff;font-weight:700}
+.chips button[aria-pressed=true] small{color:#fff;font-weight:400}
+.done{flex:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.done button{border:0;background:var(--enamel);color:#fff;font-weight:700}
+/* The draw: a hand of cards on the blue enamel. */
+#deck{position:fixed;top:0;left:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;background:var(--enamel-deep);color:#fff;overflow:hidden}
+#deck[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:calc(16px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom))}
+#deck>*{width:100%;max-width:400px}
+.deal{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.deal p{color:#fff;font-size:16px}
+.deal button{flex:none;width:auto;border-color:rgba(255,255,255,.5);background:none;color:#fff}
+#stage{position:relative;flex:0 1 380px;min-height:150px;margin-bottom:20px}
+.pull{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;justify-content:center;padding:24px;border-radius:14px;background:var(--sheet);color:var(--ink);box-shadow:inset 0 0 0 4px var(--sheet),inset 0 0 0 6px var(--enamel);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;transform-origin:50% 100%;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.pull.held{transition:none}
+.pull h2{font-size:32px;overflow-wrap:anywhere}
+.pull p{font-size:17px}
+.pull .where{font-size:16px}
+.stamp{position:absolute;top:20px;padding:4px 12px;border-radius:6px;font:700 22px/1.3 var(--sign);opacity:0}
+.stamp.yes{left:20px;background:var(--kumquat);color:#13213d}
+.stamp.no{right:20px;background:var(--mute);color:var(--sheet)}
+.choose{display:flex;gap:12px}
+.choose button{min-height:52px;font-weight:700}
+#skip{border-color:rgba(255,255,255,.5);background:none;color:#fff}
+#take{border-color:var(--kumquat);background:var(--kumquat);color:#13213d}
+#all{display:block;width:calc(100% - 32px);max-width:668px;margin:16px auto;color:var(--link)}
 #credit{margin:0;padding:0 16px 12px;font-size:13px;text-align:center}
 #credit a{color:var(--link)}
 .kinds button[aria-pressed=true]{background:#fff;color:#143a7a;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #143a7a}
@@ -76,7 +122,7 @@ p{margin:4px 0;color:var(--mute);font-size:15px}
 #newUi,#newApk{display:block;width:calc(100% - 32px);max-width:668px;margin:0 auto 12px;border-color:var(--link);color:var(--link);font-weight:700}
 #newApk{padding:11px 12px;border-radius:8px;background:var(--enamel);color:#fff;text-align:center;text-decoration:none}
 #more{display:block;width:calc(100% - 32px);max-width:668px;margin:8px auto 24px;color:var(--link)}
-article{scroll-margin-top:250px}
+article{scroll-margin-top:200px}
 #pane{display:none}
 /* Unfolded: two equal halves, so the hinge falls on the gap between list and photos. */
 @media (min-width:600px){
@@ -100,27 +146,39 @@ article{scroll-margin-top:250px}
   <div class="links"><a id="findNew" target="_blank" rel="noopener">Tìm quán mới trên Google Maps</a></div>
 </header>
 <div class="find">
-  <div class="kinds" role="group" aria-label="Mục">
+  <div class="strip kinds" role="group" aria-label="Mục"><i class="thumb"></i>
     <button data-kind="an" aria-pressed="true">Ăn <small></small></button>
     <button data-kind="cafe" aria-pressed="false">Cafe <small></small></button>
   </div>
-  <div class="meals" id="meals" role="group" aria-label="Bữa">
+  <div class="strip meals" id="meals" role="group" aria-label="Bữa"><i class="thumb"></i>
     <button data-meal="" aria-pressed="true">Mọi bữa</button>
     <button data-meal="main" aria-pressed="false">Bữa chính</button>
     <button data-meal="snack" aria-pressed="false">Bữa phụ</button>
   </div>
-  <input id="q" type="search" placeholder="Tìm tên quán, món, đường..." aria-label="Tìm quán">
-  <div class="row"><select id="area" aria-label="Khu vực"></select><select id="tag" aria-label="Loại món"></select></div>
-  <div class="row" id="mineRow" hidden><select id="mine" aria-label="Đánh giá của tôi"><option value="">Mọi quán</option><option value="5">Tôi chấm 5 sao</option><option value="4">Tôi chấm từ 4 sao</option><option value="1">Đã chấm sao</option><option value="0">Chưa chấm sao</option></select></div>
+  <div class="row"><input id="q" type="search" placeholder="Tìm tên quán, món, đường..." aria-label="Tìm quán"><button id="openSheet" aria-haspopup="dialog">Lọc</button></div>
+  <!-- These hold the choices; the filter sheet draws them as buttons. -->
+  <div hidden><select id="area"></select><select id="tag"></select><select id="mine"><option value="">Mọi quán</option><option value="5">Tôi chấm 5 sao</option><option value="4">Tôi chấm từ 4 sao</option><option value="1">Đã chấm sao</option><option value="0">Chưa chấm sao</option></select></div>
 </div>
+<div class="picked" id="picked" hidden></div>
 <div class="sum"><p id="count" role="status">Đang tải...</p><button id="random">Chọn ngẫu nhiên</button></div>
 <a id="newApk" hidden href="https://github.com/Manh2806/an-gi-day/releases/latest/download/AnGiDay.apk" target="_blank" rel="noopener">Có bản app mới, bấm để tải APK</a>
 <button id="newUi" hidden>Có phiên bản mới, bấm để dùng</button>
 <p id="credit" hidden>Quán bạn đã lưu xếp trước, sau đó là quán từ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© người đóng góp OpenStreetMap</a></p>
 <main id="list"></main>
 <button id="more" hidden>Xem thêm</button>
+<button id="all" hidden>Về danh sách</button>
 </div>
 <aside id="pane" aria-label="Chi tiết quán"><p class="empty">Chọn một quán bên trái để xem ảnh món.</p></aside>
+<dialog id="sheet" aria-labelledby="sheetName">
+  <div class="grab"><h2 id="sheetName">Lọc quán</h2><button id="clear">Xoá lọc</button></div>
+  <div class="groups" id="groups"></div>
+  <div class="done"><button id="closeSheet"></button></div>
+</dialog>
+<dialog id="deck" aria-label="Chọn ngẫu nhiên">
+  <div class="deal"><p id="turn" role="status"></p><button id="closeDeck">Đóng</button></div>
+  <div id="stage"></div>
+  <div class="choose"><button id="skip">Bỏ qua</button><button id="take">Chọn quán này</button></div>
+</dialog>
 <script>
 const $ = id => document.getElementById(id);
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
@@ -271,19 +329,39 @@ function page() {
 }
 function show(list) {
   found = list; shown = 0;
+  $('all').hidden = true;
   if (closeOpen) closeOpen();
   $('list').replaceChildren();
   $('count').textContent = list.length + ' quán, cập nhật ' + updated;
   page();
 }
 function filter() {
-  const q = plain($('q').value.trim()), a = $('area').value, t = $('tag').value, mine = $('mine').value;
-  const m = kind === 'cafe' ? '' : meal;
+  const a = $('area').value, t = $('tag').value, m = kind === 'cafe' ? '' : meal;
   const what = [$('q').value.trim(), t.split(/ \/ | \(/)[0]].filter(Boolean).join(' ') || (kind === 'cafe' ? 'quán cafe đẹp' : m === 'snack' ? 'ăn vặt ngon' : 'quán ăn ngon');
   $('findNew').href = mapsUrl([what, a === 'Chưa rõ' ? '' : a.split(' / ')[0], 'Hà Nội'].filter(Boolean).join(' '));
-  show(listOf(kind).filter(x => isMeal(x, m) && (!a || x.area === a) && (!t || x.tags.includes(t)) &&
+  show(listOf(kind).filter(matcher()));
+  chosen();
+}
+// skip leaves one choice out, to count what each of its values would give.
+function matcher(skip) {
+  const q = plain($('q').value.trim()), m = kind === 'cafe' ? '' : meal;
+  const [a, t, mine] = ['area', 'tag', 'mine'].map(id => id === skip ? '' : $(id).value);
+  return x => isMeal(x, m) && (!a || x.area === a) && (!t || x.tags.includes(t)) &&
     (!mine || (mine === '0' ? !x.stars : x.stars >= +mine)) &&
-    (!q || plain(x.name + ' ' + x.dish + ' ' + x.addr).includes(q))));
+    (!q || plain(x.name + ' ' + x.dish + ' ' + x.addr).includes(q));
+}
+// What is filtered stays visible above the list; a tap takes it off.
+function chosen() {
+  const on = ['area', 'tag', 'mine'].filter(id => $(id).value);
+  $('openSheet').textContent = on.length ? 'Lọc (' + on.length + ')' : 'Lọc';
+  $('openSheet').className = on.length ? 'has' : '';
+  $('picked').hidden = !on.length;
+  $('picked').replaceChildren(...on.map(id => {
+    const text = $(id).selectedOptions[0].text, b = el('button', text + '  ✕');
+    b.setAttribute('aria-label', 'Bỏ lọc ' + text);
+    b.onclick = () => { $(id).value = ''; filter(); arrive(); };
+    return b;
+  }));
 }
 function options(sel, label, values) {
   const old = sel.value;
@@ -311,29 +389,31 @@ async function getJson(url) {
 }
 function use(d) {
   items = d.items; updated = d.updated;
-  $('mineRow').hidden = !items.some(x => x.stars);
-  if ($('mineRow').hidden) $('mine').value = '';
+  if (!items.some(x => x.stars)) $('mine').value = '';
   scope();
 }
-// Counts and drop-down choices follow the section you are on.
+function slide(strip, key, value) {
+  document.querySelectorAll(strip + ' button').forEach((b, i) => {
+    b.setAttribute('aria-pressed', b.dataset[key] === value);
+    if (b.dataset[key] === value) b.parentNode.style.setProperty('--i', i);
+  });
+}
+// Counts and filter choices follow the section you are on.
 function scope() {
   const mine = listOf(kind);
   $('credit').hidden = !others.length;
-  document.querySelectorAll('.kinds button').forEach(b => {
-    b.setAttribute('aria-pressed', b.dataset.kind === kind);
-    b.querySelector('small').textContent = listOf(b.dataset.kind).length;
-  });
+  slide('.kinds', 'kind', kind);
+  document.querySelectorAll('.kinds button').forEach(b => { b.querySelector('small').textContent = listOf(b.dataset.kind).length; });
   options($('area'), 'Mọi khu vực', mine.map(x => x.area));
   options($('tag'), 'Mọi loại món', mine.filter(x => kind === 'cafe' || isMeal(x, meal)).flatMap(x => x.tags).filter(t => t !== CAFE && tagFits(t, meal)));
-  $('tag').hidden = $('meals').hidden = kind === 'cafe';
-  document.querySelectorAll('.meals button').forEach(b => b.setAttribute('aria-pressed', b.dataset.meal === meal));
+  $('meals').hidden = kind === 'cafe';
+  slide('.meals', 'meal', meal);
   if (kind === 'cafe') $('tag').value = '';
   $('q').placeholder = kind === 'cafe' ? 'Tìm tên quán, đồ uống, đường...' : 'Tìm tên quán, món, đường...';
   filter();
 }
 document.querySelectorAll('.kinds button').forEach(b => b.onclick = () => {
   if (b.dataset.kind === kind) return;
-  draw++; // stops a random draw still spinning in the other section
   kind = b.dataset.kind;
   try { localStorage.setItem('kind', kind); } catch (e) {}
   scope();
@@ -342,7 +422,6 @@ document.querySelectorAll('.kinds button').forEach(b => b.onclick = () => {
 });
 document.querySelectorAll('.meals button').forEach(b => b.onclick = () => {
   if (b.dataset.meal === meal) return;
-  draw++;
   meal = b.dataset.meal;
   scope();
   scrollTo(0, 0);
@@ -407,34 +486,186 @@ async function start() {
   } catch (e) { current = ''; }
   load(false);
 }
-['q', 'area', 'tag', 'mine'].forEach(id => $(id).addEventListener('input', () => { draw++; filter(); scrollTo(0, 0); if (id !== 'q') arrive(); }));
+$('q').addEventListener('input', () => { filter(); scrollTo(0, 0); });
 $('more').onclick = page;
 $('reload').onclick = async () => { await load(true); asked = false; await loadOthers(); checkUi(true); };
 $('newUi').onclick = () => location.reload();
-// The draw: names flick past, slow down, and the address plate swings like a sign just hung up.
-let draw = 0;
-$('random').onclick = async () => {
+
+// Sheets sit in the history, so the phone's Back button closes them (APK 1.15 and later).
+let layer = null;
+function open(d) {
+  layer = d;
+  d.showModal();
+  document.documentElement.classList.add('locked');
+  history.pushState({layer: d.id}, '');
+}
+async function shut(d, frames, fromBack) {
+  if (layer !== d) return;
+  layer = null;
+  if (!fromBack) history.back();
+  await move(d, frames, 240, {fill: 'forwards'});
+  d.close();
+  d.getAnimations().forEach(a => a.cancel());
+  d.style.transform = '';
+  if (!layer) document.documentElement.classList.remove('locked');
+}
+const DOWN = 'translateY(100%)';
+const shutSheet = back => shut($('sheet'), [{transform: $('sheet').style.transform || 'none'}, {transform: DOWN}], back);
+const shutDeck = back => shut($('deck'), [{opacity: 1}, {opacity: 0}], back);
+const shutLayer = back => layer && (layer === $('sheet') ? shutSheet(back) : shutDeck(back));
+addEventListener('popstate', () => shutLayer(true));
+[$('sheet'), $('deck')].forEach(d => d.addEventListener('cancel', e => { e.preventDefault(); shutLayer(false); }));
+
+function paint() {
+  for (const id of ['area', 'tag', 'mine']) {
+    const rest = listOf(kind).filter(matcher(id)), n = {};
+    if (id !== 'mine') rest.forEach(x => (id === 'area' ? [x.area] : x.tags).forEach(v => { n[v] = (n[v] || 0) + 1; }));
+    document.querySelectorAll('#groups [data-of=' + id + '] button').forEach(b => {
+      b.setAttribute('aria-pressed', b.value === $(id).value);
+      if (id === 'mine' || !b.value) return;
+      b.querySelector('small').textContent = n[b.value] || 0;
+      b.className = n[b.value] ? '' : 'none';
+    });
+  }
+  $('closeSheet').textContent = found.length ? 'Xem ' + found.length + ' quán' : 'Không có quán nào, đổi lựa chọn khác';
+  $('clear').style.visibility = ['area', 'tag', 'mine'].some(id => $(id).value) ? '' : 'hidden';
+}
+$('openSheet').onclick = () => {
+  if (layer) return;
+  const groups = [['area', 'Khu vực'], ['tag', 'Loại món'], ['mine', 'Đánh giá của tôi']]
+    .filter(([id]) => id === 'mine' ? items.some(x => x.stars) : id === 'area' || kind !== 'cafe');
+  $('groups').replaceChildren(...groups.flatMap(([id, title]) => {
+    const box = el('div', '', 'chips');
+    box.dataset.of = id; box.setAttribute('role', 'group'); box.setAttribute('aria-label', title);
+    box.append(...[...$(id).options].map(o => {
+      const b = el('button', o.text);
+      b.value = o.value;
+      if (id !== 'mine' && o.value) b.append(el('small', ''));
+      b.onclick = () => { $(id).value = $(id).value === o.value ? '' : o.value; filter(); scrollTo(0, 0); paint(); };
+      return b;
+    }));
+    return [el('h3', title), box];
+  }));
+  paint();
+  open($('sheet'));
+  $('groups').scrollTop = 0;
+  move($('sheet'), [{transform: DOWN}, {transform: 'none'}], 320);
+};
+$('closeSheet').onclick = () => shutSheet(false);
+$('sheet').onclick = e => { if (e.target === $('sheet')) shutSheet(false); }; // the dimmed area outside
+$('clear').onclick = () => { ['area', 'tag', 'mine'].forEach(id => { $(id).value = ''; }); filter(); paint(); };
+
+// Follows a finger, then says how far and how fast it went; a cancelled touch counts as no movement.
+function drag(e, from, moved, ended) {
+  let id = null, x0, y0, t0, dx = 0, dy = 0;
+  e.addEventListener('pointerdown', ev => {
+    if (id !== null || ev.button || !from(ev)) return;
+    id = ev.pointerId; x0 = ev.clientX; y0 = ev.clientY; t0 = ev.timeStamp; dx = dy = 0;
+    e.setPointerCapture(id);
+  });
+  e.addEventListener('pointermove', ev => {
+    if (ev.pointerId !== id) return;
+    dx = ev.clientX - x0; dy = ev.clientY - y0;
+    moved(dx, dy);
+  });
+  const end = ev => {
+    if (ev.pointerId !== id) return;
+    id = null;
+    const ms = Math.max(1, ev.timeStamp - t0), off = ev.type === 'pointercancel';
+    ended(off ? 0 : dx, off ? 0 : dy, ms);
+  };
+  e.addEventListener('pointerup', end);
+  e.addEventListener('pointercancel', end);
+}
+drag(document.querySelector('.grab'), ev => !ev.target.closest('button'),
+  (dx, dy) => { $('sheet').style.transform = 'translateY(' + Math.max(0, dy) + 'px)'; },
+  (dx, dy, ms) => {
+    if (dy > 110 || (dy > 30 && dy / ms > .5)) return shutSheet(false);
+    const from = $('sheet').style.transform || 'none';
+    $('sheet').style.transform = '';
+    move($('sheet'), [{transform: from}, {transform: 'none'}], 220);
+  });
+
+// The draw: five cards at a time, swipe right to take one, left to pass. The buttons do the same.
+let pool = [], pack = [], hand = [], turn = 0;
+function deal() {
+  hand = [];
+  while (hand.length < Math.min(5, pool.length)) {
+    if (!pack.length) pack = pool.filter(x => !hand.includes(x));
+    hand.push(pack.splice(Math.floor(Math.random() * pack.length), 1)[0]);
+  }
+  turn = 0;
+  $('stage').replaceChildren(...hand.map(pull).reverse());
+  settle();
+  if (!calm.matches) [...$('stage').children].reverse().forEach((c, i) =>
+    c.animate([{opacity: 0, transform: 'translateY(60px) rotate(' + (i % 2 ? 5 : -5) + 'deg)'}, {}], {duration: 360, delay: i * 50, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards'}));
+}
+function pull(x) {
+  const c = el('div', '', 'pull');
+  c.append(el('h2', x.name), el('p', x.dish), where(x.addr, x.area));
+  if (x.stars) c.append(el('p', '★ ' + x.stars.toLocaleString('vi') + ' tôi chấm', 'mine'));
+  if (x.price) c.append(el('p', x.price, 'price'));
+  const yes = el('span', 'Chọn', 'stamp yes'), no = el('span', 'Bỏ', 'stamp no');
+  yes.setAttribute('aria-hidden', 'true'); no.setAttribute('aria-hidden', 'true');
+  c.append(yes, no);
+  const lean = dx => {
+    c.style.transform = 'translateX(' + dx + 'px) rotate(' + dx / 20 + 'deg)';
+    yes.style.opacity = Math.min(1, Math.max(0, dx / 90)); no.style.opacity = Math.min(1, Math.max(0, -dx / 90));
+  };
+  drag(c, () => hand[turn] === x, dx => { c.classList.add('held'); lean(dx); }, (dx, dy, ms) => {
+    c.classList.remove('held');
+    if (Math.abs(dx) > 100 || (Math.abs(dx) > 30 && Math.abs(dx) / ms > .5)) decide(dx > 0);
+    else { yes.style.opacity = no.style.opacity = 0; settle(); }
+  });
+  return c;
+}
+// Cards still in hand fan out behind the top one.
+function settle() {
+  const left = [...$('stage').children].filter(c => !c.gone).reverse();
+  left.forEach((c, i) => {
+    c.style.transform = 'translateY(' + Math.min(i, 2) * 12 + 'px) scale(' + (1 - Math.min(i, 2) * .05) + ')';
+    c.style.visibility = i > 2 ? 'hidden' : '';
+    c.setAttribute('aria-hidden', i > 0);
+  });
+  const x = hand[turn];
+  $('turn').textContent = x ? 'Quán ' + (turn + 1) + '/' + hand.length + ': ' + x.name : 'Bạn đã bỏ qua hết ' + hand.length + ' quán';
+  $('skip').textContent = x ? 'Bỏ qua' : 'Về danh sách';
+  $('take').textContent = x ? 'Chọn quán này' : 'Rút lượt khác';
+}
+function decide(take) {
+  const x = hand[turn];
+  if (!layer) return;
+  if (!x) { if (take) deal(); else shutDeck(false); return; }
+  const c = [...$('stage').children].filter(c => !c.gone).pop();
+  c.gone = true; c.style.pointerEvents = 'none';
+  const now = getComputedStyle(c).transform, side = take ? 1 : -1;
+  move(c, [{transform: now, opacity: 1}, {transform: 'translateX(' + side * innerWidth + 'px) rotate(' + side * 18 + 'deg)', opacity: calm.matches ? 0 : 1}], 300, {fill: 'forwards'}).then(() => c.remove());
+  if (!take) { turn++; settle(); return; }
+  shutDeck(false);
+  show([x]);
+  $('count').textContent = 'Quán bạn vừa chọn';
+  $('all').hidden = false;
+  scrollTo(0, 0);
+  const plate = document.querySelector('#list .plate');
+  if (plate) move(plate, [0, -9, 7, -4, 2, 0].map(d => ({transform: 'rotate(' + d + 'deg)'})), 900, {easing: 'ease-in-out', delay: calm.matches ? 0 : 260});
+}
+$('random').onclick = () => {
+  if (layer) return;
   filter();
   if (!found.length) return;
-  const saved = found.filter(x => !x.ll), pool = saved.length ? saved : found, my = ++draw, any = () => pool[Math.floor(Math.random() * pool.length)];
-  scrollTo({top: 0, behavior: calm.matches ? 'auto' : 'smooth'});
-  if (!calm.matches && pool.length > 1) {
-    const c = el('article', ''), name = el('h2', ''), dish = el('p', '');
-    c.append(name, dish); c.setAttribute('aria-hidden', 'true');
-    if (closeOpen) closeOpen();
-    $('list').replaceChildren(c); $('more').hidden = true;
-    for (let i = 0; i < 11; i++) {
-      const x = any();
-      name.textContent = x.name; dish.textContent = x.dish;
-      move(name, [{transform: 'translateY(-10px)', opacity: .2}, {transform: 'none', opacity: 1}], 90);
-      await new Promise(r => setTimeout(r, 55 + i * i * 2.2));
-      if (my !== draw) return;
-    }
-  }
-  show([any()]);
-  const plate = document.querySelector('#list .plate');
-  if (plate) move(plate, [0, -9, 7, -4, 2, 0].map(d => ({transform: 'rotate(' + d + 'deg)'})), 900, {easing: 'ease-in-out'});
+  const saved = found.filter(x => !x.ll);
+  pool = saved.length ? saved : found; pack = pool.slice();
+  open($('deck'));
+  deal();
+  $('take').focus({preventScroll: true});
 };
+$('skip').onclick = () => decide(false);
+$('take').onclick = () => decide(true);
+$('closeDeck').onclick = () => shutDeck(false);
+$('deck').addEventListener('keydown', e => {
+  if (hand[turn] && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) decide(e.key === 'ArrowRight');
+});
+$('all').onclick = () => { filter(); scrollTo(0, 0); arrive(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(false); checkUi(false); } });
 ['gkey', 'usage', 'placeIds', 'demoKey', 'starUse'].forEach(k => localStorage.removeItem(k)); // from older versions
 start().then(loadOthers);
