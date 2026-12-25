@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="11">
+<meta name="ui-build" content="12">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -49,6 +49,10 @@ article{transition:background-color .25s}
 .kinds{display:flex;gap:10px;margin-bottom:10px}
 .kinds button{display:flex;align-items:baseline;justify-content:center;gap:8px;min-height:56px;padding:8px;border:0;border-radius:8px;background:var(--enamel-deep);color:#fff;font:700 28px/1.2 var(--sign);box-shadow:inset 0 0 0 2px var(--enamel-deep),inset 0 0 0 3px rgba(255,255,255,.45)}
 .kinds small{font:400 15px/1 Roboto,system-ui,sans-serif}
+/* Main meal or a bite in between: three equal stops on one strip. */
+.meals{display:flex;gap:4px;margin-bottom:8px;padding:4px;border-radius:10px;background:var(--enamel-deep)}
+.meals button{padding:6px 4px;border:0;border-radius:7px;background:none;color:#fff}
+.meals button[aria-pressed=true]{background:#fff;color:#143a7a;font-weight:700}
 #credit{margin:0;padding:0 16px 12px;font-size:13px;text-align:center}
 #credit a{color:var(--link)}
 .kinds button[aria-pressed=true]{background:#fff;color:#143a7a;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #143a7a}
@@ -72,7 +76,7 @@ p{margin:4px 0;color:var(--mute);font-size:15px}
 #newUi,#newApk{display:block;width:calc(100% - 32px);max-width:668px;margin:0 auto 12px;border-color:var(--link);color:var(--link);font-weight:700}
 #newApk{padding:11px 12px;border-radius:8px;background:var(--enamel);color:#fff;text-align:center;text-decoration:none}
 #more{display:block;width:calc(100% - 32px);max-width:668px;margin:8px auto 24px;color:var(--link)}
-article{scroll-margin-top:190px}
+article{scroll-margin-top:250px}
 #pane{display:none}
 /* Unfolded: two equal halves, so the hinge falls on the gap between list and photos. */
 @media (min-width:600px){
@@ -99,6 +103,11 @@ article{scroll-margin-top:190px}
   <div class="kinds" role="group" aria-label="Mục">
     <button data-kind="an" aria-pressed="true">Ăn <small></small></button>
     <button data-kind="cafe" aria-pressed="false">Cafe <small></small></button>
+  </div>
+  <div class="meals" id="meals" role="group" aria-label="Bữa">
+    <button data-meal="" aria-pressed="true">Mọi bữa</button>
+    <button data-meal="main" aria-pressed="false">Bữa chính</button>
+    <button data-meal="snack" aria-pressed="false">Bữa phụ</button>
   </div>
   <input id="q" type="search" placeholder="Tìm tên quán, món, đường..." aria-label="Tìm quán">
   <div class="row"><select id="area" aria-label="Khu vực"></select><select id="tag" aria-label="Loại món"></select></div>
@@ -127,6 +136,18 @@ const listOf = k => {
 const CAFE = 'Cafe / Đồ uống';
 // A place that serves both food and drinks appears under both.
 const isKind = (x, k) => k === 'cafe' ? x.tags.includes(CAFE) : !x.tags.includes(CAFE) || x.tags.some(t => t !== CAFE);
+
+// Bữa phụ: snacks, sweets, snails. Bánh cuốn, bánh xèo and bánh mì count as both.
+const SNACK = ['Ăn vặt', 'Chè / Tráng miệng / Bánh ngọt', 'Ốc / Hải sản'], BOTH = 'Bánh mặn (cuốn, xèo, gối...)';
+let meal = '';
+function isMeal(x, m) {
+  if (!m) return true;
+  const food = x.tags.filter(t => t !== CAFE && t !== 'Khác');
+  if (food.includes(BOTH) || /bánh m[ìỳ]/i.test(x.name + ' ' + x.dish)) return true;
+  // Without a telling tag the name decides; anything else is taken for a proper meal.
+  const snack = food.length ? food.some(t => SNACK.includes(t)) : /ăn vặt|bánh|chè|kem|nem chua|sữa chua|donut/i.test(x.name + ' ' + x.dish);
+  return m === 'snack' ? snack : food.length ? food.some(t => !SNACK.includes(t)) : !snack;
+}
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -255,9 +276,10 @@ function show(list) {
 }
 function filter() {
   const q = plain($('q').value.trim()), a = $('area').value, t = $('tag').value, mine = $('mine').value;
-  const what = [$('q').value.trim(), t.split(/ \/ | \(/)[0]].filter(Boolean).join(' ') || (kind === 'cafe' ? 'quán cafe đẹp' : 'quán ăn ngon');
+  const m = kind === 'cafe' ? '' : meal;
+  const what = [$('q').value.trim(), t.split(/ \/ | \(/)[0]].filter(Boolean).join(' ') || (kind === 'cafe' ? 'quán cafe đẹp' : m === 'snack' ? 'ăn vặt ngon' : 'quán ăn ngon');
   $('findNew').href = mapsUrl([what, a === 'Chưa rõ' ? '' : a.split(' / ')[0], 'Hà Nội'].filter(Boolean).join(' '));
-  show(listOf(kind).filter(x => (!a || x.area === a) && (!t || x.tags.includes(t)) &&
+  show(listOf(kind).filter(x => isMeal(x, m) && (!a || x.area === a) && (!t || x.tags.includes(t)) &&
     (!mine || (mine === '0' ? !x.stars : x.stars >= +mine)) &&
     (!q || plain(x.name + ' ' + x.dish + ' ' + x.addr).includes(q))));
 }
@@ -300,8 +322,9 @@ function scope() {
     b.querySelector('small').textContent = listOf(b.dataset.kind).length;
   });
   options($('area'), 'Mọi khu vực', mine.map(x => x.area));
-  options($('tag'), 'Mọi loại món', mine.flatMap(x => x.tags).filter(t => t !== CAFE));
-  $('tag').hidden = kind === 'cafe';
+  options($('tag'), 'Mọi loại món', mine.filter(x => kind === 'cafe' || isMeal(x, meal)).flatMap(x => x.tags).filter(t => t !== CAFE));
+  $('tag').hidden = $('meals').hidden = kind === 'cafe';
+  document.querySelectorAll('.meals button').forEach(b => b.setAttribute('aria-pressed', b.dataset.meal === meal));
   if (kind === 'cafe') $('tag').value = '';
   $('q').placeholder = kind === 'cafe' ? 'Tìm tên quán, đồ uống, đường...' : 'Tìm tên quán, món, đường...';
   filter();
@@ -311,6 +334,14 @@ document.querySelectorAll('.kinds button').forEach(b => b.onclick = () => {
   draw++; // stops a random draw still spinning in the other section
   kind = b.dataset.kind;
   try { localStorage.setItem('kind', kind); } catch (e) {}
+  scope();
+  scrollTo(0, 0);
+  arrive();
+});
+document.querySelectorAll('.meals button').forEach(b => b.onclick = () => {
+  if (b.dataset.meal === meal) return;
+  draw++;
+  meal = b.dataset.meal;
   scope();
   scrollTo(0, 0);
   arrive();
