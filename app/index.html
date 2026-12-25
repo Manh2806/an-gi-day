@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="14">
+<meta name="ui-build" content="15">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -21,13 +21,13 @@ body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.4 Roboto,sys
 input,select,button{font:inherit;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;min-width:0;min-height:44px}
 ::placeholder{color:var(--mute);opacity:1}
 :focus-visible{outline:3px solid var(--kumquat);outline-offset:2px}
-.row{display:flex;gap:8px;margin-top:8px}
-.top{background:var(--enamel-deep);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 0}
-.title{display:flex;align-items:center;justify-content:space-between}
-h1{margin:0;font:700 30px/1.1 var(--sign)}
-#reload{width:auto;background:none;border-color:rgba(255,255,255,.5);color:#fff;padding:6px 14px}
-.links{display:flex;justify-content:space-between;gap:16px;margin-top:4px}
-.links a{min-height:44px;padding:10px 0;color:#fff;font-size:15px;text-underline-offset:4px}
+.row{display:flex;gap:8px}
+.top{background:var(--enamel);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 0}
+.title{display:flex;align-items:center;gap:8px}
+/* The launcher already names the app; the title is kept for screen readers. */
+h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#reload{flex:none;width:auto;background:none;border-color:rgba(255,255,255,.5);color:#fff;padding:6px 14px}
+#findNew{display:block;margin-top:16px;padding:12px 0;color:var(--link);text-underline-offset:4px}
 .mine{color:var(--ink);font-weight:700}
 .mine small{font-size:14px;font-weight:400;color:var(--mute)}
 .review{color:var(--ink)}
@@ -43,17 +43,19 @@ article{transition:background-color .25s}
 .detail iframe.wait{opacity:.25}
 .plate{transform-origin:50% 0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-.find{position:sticky;top:0;z-index:1;background:var(--enamel);padding:12px 16px}
+.find{position:sticky;top:0;z-index:1;background:var(--enamel);padding:8px 12px}
 .find input,#openSheet{border-color:transparent}
 /* Section and meal switches: one white plate slides along the strip to whatever is chosen. */
-.strip{--n:3;--i:0;position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;margin-bottom:8px;padding:4px;border-radius:10px;background:var(--enamel-deep)}
-.kinds{--n:2}
+.strip{--n:3;--i:0;position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;padding:3px;border-radius:10px;background:var(--enamel-deep)}
+.kinds{--n:2;flex:1}
+.meals{margin-top:6px}
+.meals button{min-height:36px;padding:4px;font-size:15px}
 .strip button{position:relative;padding:6px 4px;border:0;border-radius:7px;background:none;color:#fff;transition:transform .35s cubic-bezier(.3,1.8,.5,1),color .2s}
 .strip button[aria-pressed=true]{color:#143a7a;font-weight:700}
-.kinds button{display:flex;align-items:baseline;justify-content:center;gap:8px;min-height:52px;font:700 28px/1.2 var(--sign)}
-.kinds small{font:400 15px/1 Roboto,system-ui,sans-serif}
-.thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px - (var(--n) - 1)*4px)/var(--n));border-radius:7px;background:#fff;transform:translateX(calc(var(--i)*(100% + 4px)));transition:transform .38s cubic-bezier(.3,1.35,.5,1)}
-.kinds .thumb{box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #143a7a}
+.kinds button{display:flex;align-items:baseline;justify-content:center;gap:8px;min-height:40px;padding:4px;font:700 22px/1.3 var(--sign)}
+.kinds small{font:400 14px/1 Roboto,system-ui,sans-serif}
+@media (max-width:339px){.kinds small{display:none}}
+.thumb{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px - (var(--n) - 1)*4px)/var(--n));border-radius:7px;background:#fff;transform:translateX(calc(var(--i)*(100% + 4px)));transition:transform .38s cubic-bezier(.3,1.35,.5,1)}
 #openSheet{flex:none;width:auto;font-weight:700}
 #openSheet.has{background:var(--kumquat);color:#13213d}
 .picked{display:flex;flex-wrap:wrap;gap:8px;max-width:700px;margin:auto;padding:12px 16px 0}
@@ -102,7 +104,7 @@ dialog::backdrop{background:rgba(8,16,36,.6)}
 #credit{margin:0;padding:0 16px 12px;font-size:13px;text-align:center}
 #credit a{color:var(--link)}
 .kinds button[aria-pressed=true]{background:#fff;color:#143a7a;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #143a7a}
-.sum{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;max-width:700px;margin:auto}
+.sum{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;max-width:700px;margin:auto}
 #count{margin:0}
 #random{flex:none;width:auto;background:var(--kumquat);border-color:var(--kumquat);color:#13213d;font-weight:700}
 main{max-width:700px;margin:auto}
@@ -122,7 +124,7 @@ p{margin:4px 0;color:var(--mute);font-size:15px}
 #newUi,#newApk{display:block;width:calc(100% - 32px);max-width:668px;margin:0 auto 12px;border-color:var(--link);color:var(--link);font-weight:700}
 #newApk{padding:11px 12px;border-radius:8px;background:var(--enamel);color:#fff;text-align:center;text-decoration:none}
 #more{display:block;width:calc(100% - 32px);max-width:668px;margin:8px auto 24px;color:var(--link)}
-article{scroll-margin-top:200px}
+article{scroll-margin-top:68px}
 #pane{display:none}
 /* Unfolded: two equal halves, so the hinge falls on the gap between list and photos. */
 @media (min-width:600px){
@@ -141,20 +143,23 @@ article{scroll-margin-top:200px}
 </head>
 <body>
 <div id="left">
+<!-- Scrolls away with the list; only the search row stays. -->
 <header class="top">
-  <div class="title"><h1>Ăn gì đây</h1><button id="reload">Cập nhật</button></div>
-  <div class="links"><a id="findNew" target="_blank" rel="noopener">Tìm quán mới trên Google Maps</a></div>
-</header>
-<div class="find">
-  <div class="strip kinds" role="group" aria-label="Mục"><i class="thumb"></i>
-    <button data-kind="an" aria-pressed="true">Ăn <small></small></button>
-    <button data-kind="cafe" aria-pressed="false">Cafe <small></small></button>
+  <h1>Ăn gì đây</h1>
+  <div class="title">
+    <div class="strip kinds" role="group" aria-label="Mục"><i class="thumb"></i>
+      <button data-kind="an" aria-pressed="true">Ăn <small></small></button>
+      <button data-kind="cafe" aria-pressed="false">Cafe <small></small></button>
+    </div>
+    <button id="reload">Cập nhật</button>
   </div>
   <div class="strip meals" id="meals" role="group" aria-label="Bữa"><i class="thumb"></i>
     <button data-meal="" aria-pressed="true">Mọi bữa</button>
     <button data-meal="main" aria-pressed="false">Bữa chính</button>
     <button data-meal="snack" aria-pressed="false">Bữa phụ</button>
   </div>
+</header>
+<div class="find">
   <div class="row"><input id="q" type="search" placeholder="Tìm tên quán, món, đường..." aria-label="Tìm quán"><button id="openSheet" aria-haspopup="dialog">Lọc</button></div>
   <!-- These hold the choices; the filter sheet draws them as buttons. -->
   <div hidden><select id="area"></select><select id="tag"></select><select id="mine"><option value="">Mọi quán</option><option value="5">Tôi chấm 5 sao</option><option value="4">Tôi chấm từ 4 sao</option><option value="1">Đã chấm sao</option><option value="0">Chưa chấm sao</option></select></div>
@@ -163,7 +168,7 @@ article{scroll-margin-top:200px}
 <div class="sum"><p id="count" role="status">Đang tải...</p><button id="random">Chọn ngẫu nhiên</button></div>
 <a id="newApk" hidden href="https://github.com/Manh2806/an-gi-day/releases/latest/download/AnGiDay.apk" target="_blank" rel="noopener">Có bản app mới, bấm để tải APK</a>
 <button id="newUi" hidden>Có phiên bản mới, bấm để dùng</button>
-<p id="credit" hidden>Quán bạn đã lưu xếp trước, sau đó là quán từ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© người đóng góp OpenStreetMap</a></p>
+<p id="credit" hidden>Có thêm quán từ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© người đóng góp OpenStreetMap</a></p>
 <main id="list"></main>
 <button id="more" hidden>Xem thêm</button>
 <button id="all" hidden>Về danh sách</button>
@@ -171,7 +176,7 @@ article{scroll-margin-top:200px}
 <aside id="pane" aria-label="Chi tiết quán"><p class="empty">Chọn một quán bên trái để xem ảnh món.</p></aside>
 <dialog id="sheet" aria-labelledby="sheetName">
   <div class="grab"><h2 id="sheetName">Lọc quán</h2><button id="clear">Xoá lọc</button></div>
-  <div class="groups" id="groups"></div>
+  <div class="groups"><div id="groups"></div><a id="findNew" target="_blank" rel="noopener">Tìm quán mới trên Google Maps</a></div>
   <div class="done"><button id="closeSheet"></button></div>
 </dialog>
 <dialog id="deck" aria-label="Chọn ngẫu nhiên">
@@ -548,7 +553,7 @@ $('openSheet').onclick = () => {
   }));
   paint();
   open($('sheet'));
-  $('groups').scrollTop = 0;
+  $('groups').parentNode.scrollTop = 0;
   move($('sheet'), [{transform: DOWN}, {transform: 'none'}], 320);
 };
 $('closeSheet').onclick = () => shutSheet(false);
