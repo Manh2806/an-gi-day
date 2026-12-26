@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="15">
+<meta name="ui-build" content="16">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -26,7 +26,7 @@ input,select,button{font:inherit;color:var(--ink);background:var(--sheet);border
 .title{display:flex;align-items:center;gap:8px}
 /* The launcher already names the app; the title is kept for screen readers. */
 h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#reload{flex:none;width:auto;background:none;border-color:rgba(255,255,255,.5);color:#fff;padding:6px 14px}
+#reload{flex:none;display:flex;align-items:center;justify-content:center;width:44px;padding:0;background:none;border-color:rgba(255,255,255,.5);color:#fff}
 #findNew{display:block;margin-top:16px;padding:12px 0;color:var(--link);text-underline-offset:4px}
 .mine{color:var(--ink);font-weight:700}
 .mine small{font-size:14px;font-weight:400;color:var(--mute)}
@@ -47,15 +47,20 @@ article{transition:background-color .25s}
 .find input,#openSheet{border-color:transparent}
 /* Section and meal switches: one white plate slides along the strip to whatever is chosen. */
 .strip{--n:3;--i:0;position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;padding:3px;border-radius:10px;background:var(--enamel-deep)}
-.kinds{--n:2;flex:1}
+.kinds{--n:3;flex:1;min-width:0}
 .meals{margin-top:6px}
 .meals button{min-height:36px;padding:4px;font-size:15px}
 .strip button{position:relative;padding:6px 4px;border:0;border-radius:7px;background:none;color:#fff;transition:transform .35s cubic-bezier(.3,1.8,.5,1),color .2s}
 .strip button[aria-pressed=true]{color:#143a7a;font-weight:700}
-.kinds button{display:flex;align-items:baseline;justify-content:center;gap:8px;min-height:40px;padding:4px;font:700 22px/1.3 var(--sign)}
-.kinds small{font:400 14px/1 Roboto,system-ui,sans-serif}
-@media (max-width:339px){.kinds small{display:none}}
+.kinds button{display:flex;align-items:baseline;justify-content:center;gap:5px;min-height:40px;padding:4px 2px;font:700 19px/1.4 var(--sign);white-space:nowrap}
+.kinds small{font:400 13px/1 Roboto,system-ui,sans-serif}
+@media (max-width:359px){.kinds small{display:none}}
 .thumb{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px - (var(--n) - 1)*4px)/var(--n));border-radius:7px;background:#fff;transform:translateX(calc(var(--i)*(100% + 4px)));transition:transform .38s cubic-bezier(.3,1.35,.5,1)}
+/* The three sections get room by the length of their names. */
+.kinds{grid-template-columns:27fr 31fr 42fr;gap:0;--l:0;--w:.27}
+.kinds[data-on=cafe]{--l:.27;--w:.31}
+.kinds[data-on=thu]{--l:.58;--w:.42}
+.kinds .thumb{left:calc(3px + (100% - 6px)*var(--l));width:calc((100% - 6px)*var(--w));transform:none;transition:left .38s cubic-bezier(.3,1.2,.5,1),width .38s cubic-bezier(.3,1.2,.5,1)}
 #openSheet{flex:none;width:auto;font-weight:700}
 #openSheet.has{background:var(--kumquat);color:#13213d}
 .picked{display:flex;flex-wrap:wrap;gap:8px;max-width:700px;margin:auto;padding:12px 16px 0}
@@ -108,7 +113,7 @@ dialog::backdrop{background:rgba(8,16,36,.6)}
 #count{margin:0}
 #random{flex:none;width:auto;background:var(--kumquat);border-color:var(--kumquat);color:#13213d;font-weight:700}
 main{max-width:700px;margin:auto}
-article{background:var(--sheet);padding:16px;border-bottom:8px solid var(--ground)}
+article{position:relative;background:var(--sheet);padding:16px;border-bottom:8px solid var(--ground)}
 h2{margin:0;font:700 21px/1.2 var(--sign)}
 p{margin:4px 0;color:var(--mute);font-size:15px}
 .place{display:block;border:0;padding:0;background:none;border-radius:0;text-align:left}
@@ -116,6 +121,14 @@ p{margin:4px 0;color:var(--mute);font-size:15px}
 .plate{background:var(--enamel);color:#fff;font:700 16px/1.25 var(--sign);padding:5px 10px;border-radius:5px;box-shadow:inset 0 0 0 2px var(--enamel),inset 0 0 0 3px rgba(255,255,255,.85)}
 .price{color:var(--herb);font-weight:700}
 .note{font-size:13px}
+/* Save for later: sits beside the name, away from the part that opens the photos. */
+article h2{padding-right:92px}
+.save{position:absolute;top:8px;right:8px;display:flex;align-items:center;gap:6px;width:auto;padding:8px 10px;border:0;background:none;color:var(--link);font-size:15px;font-weight:500}
+.save path{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.save[aria-pressed=true]{font-weight:700}
+.save[aria-pressed=true] path{fill:var(--kumquat);stroke:var(--enamel)}
+.memo{margin-top:10px;background:var(--ground)}
+.blank{max-width:36ch;margin:48px auto;padding:0 16px;text-align:center;font-size:16px}
 .act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .act a,.act button{flex:1 1 28%;display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 8px;border:0;border-radius:8px;background:var(--tint);color:var(--link);text-decoration:none;font-size:15px;font-weight:500}
 .act button[aria-expanded=true]{background:var(--enamel);color:#fff}
@@ -150,8 +163,9 @@ article{scroll-margin-top:68px}
     <div class="strip kinds" role="group" aria-label="Mục"><i class="thumb"></i>
       <button data-kind="an" aria-pressed="true">Ăn <small></small></button>
       <button data-kind="cafe" aria-pressed="false">Cafe <small></small></button>
+      <button data-kind="thu" aria-pressed="false">Muốn thử <small></small></button>
     </div>
-    <button id="reload">Cập nhật</button>
+    <button id="reload" aria-label="Cập nhật"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.7M20 5v6h-6"/></svg></button>
   </div>
   <div class="strip meals" id="meals" role="group" aria-label="Bữa"><i class="thumb"></i>
     <button data-meal="" aria-pressed="true">Mọi bữa</button>
@@ -188,14 +202,54 @@ article{scroll-margin-top:68px}
 const $ = id => document.getElementById(id);
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 let items = [], found = [], shown = 0, updated = '';
-let kind = localStorage.getItem('kind') === 'cafe' ? 'cafe' : 'an';
+let kind = ['cafe', 'thu'].find(k => k === localStorage.getItem('kind')) || 'an';
 // Places from OpenStreetMap follow the saved ones in both sections.
 let others = [], asked = false;
 const sameAs = x => plain(x.name) + '|' + x.area;
 const listOf = k => {
+  if (k === 'thu') return want.map(w => w.x);
   const saved = items.filter(x => isKind(x, k)), have = new Set(saved.map(sameAs));
   return saved.concat(others.filter(x => isKind(x, k) && !have.has(sameAs(x))));
 };
+// Places to try, newest first, kept on this phone only. Each holds a copy of the place, so it stays when the list drops it.
+let want = [];
+try { want = JSON.parse(localStorage.getItem('want')) || []; } catch (e) {}
+const dropped = new Map(); // taken off just now: saving again brings the note back
+const idOf = x => [plain(x.name), x.area, plain(x.addr), x.ll || ''].join('|');
+const wantOf = x => want.find(w => w.id === idOf(x));
+function keepWant() {
+  try { localStorage.setItem('want', JSON.stringify(want)); return true; } catch (e) { return false; }
+}
+// After an update, point saved places at the new copy; an address may have been corrected meanwhile.
+function relink() {
+  if (!want.length) return;
+  const all = items.concat(others), byId = new Map(all.map(x => [idOf(x), x]));
+  want.forEach(w => {
+    const x = byId.get(w.id) || all.find(x => x.name === w.x.name && (x.link ? x.link === w.x.link : x.ll === w.x.ll));
+    if (x) { w.id = idOf(x); w.x = x; }
+  });
+  keepWant();
+}
+function saveButton(x) {
+  const b = el('button', '', 'save');
+  const draw = () => {
+    const on = !!wantOf(x);
+    b.innerHTML = '<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M3 2h12v16l-6-4.5L3 18z"/></svg><span></span>';
+    b.lastChild.textContent = on ? 'Đã lưu' : 'Lưu';
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-label', (on ? 'Bỏ ' : 'Lưu ') + x.name + (on ? ' khỏi' : ' vào') + ' mục Muốn thử');
+  };
+  b.onclick = () => {
+    const w = wantOf(x), id = idOf(x);
+    if (w) { dropped.set(id, w); want = want.filter(o => o !== w); }
+    else want.unshift(dropped.get(id) || {id, x, note: ''});
+    if (!keepWant()) $('count').textContent = 'Điện thoại hết chỗ, chưa lưu được';
+    draw(); tally();
+    move(b.firstChild, [{transform: 'scale(1)'}, {transform: 'scale(1.35)'}, {transform: 'scale(1)'}], 300);
+  };
+  draw();
+  return b;
+}
 const CAFE = 'Cafe / Đồ uống';
 // A place that serves both food and drinks appears under both.
 const isKind = (x, k) => k === 'cafe' ? x.tags.includes(CAFE) : !x.tags.includes(CAFE) || x.tags.some(t => t !== CAFE);
@@ -303,7 +357,17 @@ function card(x) {
   if (x.link.startsWith('https://')) act.append(btn(x.link.includes('threads.com') ? 'Threads' : 'TikTok', x.link));
   if (x.hours) top.append(el('p', 'Giờ mở cửa: ' + x.hours, 'note'));
   if (x.ll) top.append(el('p', 'Từ OpenStreetMap', 'note'));
-  c.append(top, act);
+  c.append(top, saveButton(x));
+  const w = wantOf(x);
+  if (w && kind === 'thu') {
+    const memo = el('input', '', 'memo');
+    memo.value = w.note; memo.maxLength = 200; memo.enterKeyHint = 'done';
+    memo.placeholder = 'Ghi chú: món muốn gọi, đi với ai...'; memo.setAttribute('aria-label', 'Ghi chú cho ' + x.name);
+    memo.oninput = () => { w.note = memo.value; keepWant(); };
+    memo.onkeydown = e => { if (e.key === 'Enter') memo.blur(); };
+    c.append(memo);
+  } else if (w && w.note) top.append(el('p', 'Ghi chú: ' + w.note, 'review'));
+  c.append(act);
   if (x.ll) return c; // no video or photos to open
   expandable(c, top, act, 'Ảnh món', box => {
     if (x.photos) {
@@ -337,11 +401,14 @@ function show(list) {
   $('all').hidden = true;
   if (closeOpen) closeOpen();
   $('list').replaceChildren();
-  $('count').textContent = list.length + ' quán, cập nhật ' + updated;
+  $('count').textContent = list.length + (kind === 'thu' ? ' quán muốn thử' : ' quán, cập nhật ' + updated);
+  $('random').hidden = !list.length;
   page();
+  if (kind === 'thu' && !list.length) $('list').append(el('p', want.length ? 'Không có quán nào khớp. Đổi từ khoá hoặc bỏ bớt lọc.' : 'Chưa có quán nào. Sang mục Ăn hoặc Cafe rồi bấm Lưu ở quán bạn muốn thử.', 'blank'));
 }
+const mealNow = () => kind === 'an' ? meal : '';
 function filter() {
-  const a = $('area').value, t = $('tag').value, m = kind === 'cafe' ? '' : meal;
+  const a = $('area').value, t = $('tag').value, m = mealNow();
   const what = [$('q').value.trim(), t.split(/ \/ | \(/)[0]].filter(Boolean).join(' ') || (kind === 'cafe' ? 'quán cafe đẹp' : m === 'snack' ? 'ăn vặt ngon' : 'quán ăn ngon');
   $('findNew').href = mapsUrl([what, a === 'Chưa rõ' ? '' : a.split(' / ')[0], 'Hà Nội'].filter(Boolean).join(' '));
   show(listOf(kind).filter(matcher()));
@@ -349,7 +416,7 @@ function filter() {
 }
 // skip leaves one choice out, to count what each of its values would give.
 function matcher(skip) {
-  const q = plain($('q').value.trim()), m = kind === 'cafe' ? '' : meal;
+  const q = plain($('q').value.trim()), m = mealNow();
   const [a, t, mine] = ['area', 'tag', 'mine'].map(id => id === skip ? '' : $(id).value);
   return x => isMeal(x, m) && (!a || x.area === a) && (!t || x.tags.includes(t)) &&
     (!mine || (mine === '0' ? !x.stars : x.stars >= +mine)) &&
@@ -394,24 +461,28 @@ async function getJson(url) {
 }
 function use(d) {
   items = d.items; updated = d.updated;
+  relink();
   if (!items.some(x => x.stars)) $('mine').value = '';
   scope();
 }
 function slide(strip, key, value) {
   document.querySelectorAll(strip + ' button').forEach((b, i) => {
     b.setAttribute('aria-pressed', b.dataset[key] === value);
-    if (b.dataset[key] === value) b.parentNode.style.setProperty('--i', i);
+    if (b.dataset[key] === value) { b.parentNode.style.setProperty('--i', i); b.parentNode.dataset.on = value; }
   });
+}
+function tally() {
+  document.querySelectorAll('.kinds button').forEach(b => { b.querySelector('small').textContent = listOf(b.dataset.kind).length || ''; });
 }
 // Counts and filter choices follow the section you are on.
 function scope() {
   const mine = listOf(kind);
   $('credit').hidden = !others.length;
   slide('.kinds', 'kind', kind);
-  document.querySelectorAll('.kinds button').forEach(b => { b.querySelector('small').textContent = listOf(b.dataset.kind).length; });
+  tally();
   options($('area'), 'Mọi khu vực', mine.map(x => x.area));
-  options($('tag'), 'Mọi loại món', mine.filter(x => kind === 'cafe' || isMeal(x, meal)).flatMap(x => x.tags).filter(t => t !== CAFE && tagFits(t, meal)));
-  $('meals').hidden = kind === 'cafe';
+  options($('tag'), 'Mọi loại món', mine.filter(x => isMeal(x, mealNow())).flatMap(x => x.tags).filter(t => kind === 'thu' || t !== CAFE && tagFits(t, mealNow())));
+  $('meals').hidden = kind !== 'an';
   slide('.meals', 'meal', meal);
   if (kind === 'cafe') $('tag').value = '';
   $('q').placeholder = kind === 'cafe' ? 'Tìm tên quán, đồ uống, đường...' : 'Tìm tên quán, món, đường...';
@@ -435,6 +506,7 @@ document.querySelectorAll('.meals button').forEach(b => b.onclick = () => {
 function useOthers(d) {
   if (!Array.isArray(d.items) || !d.items.length) throw new Error('bad data');
   others = d.items;
+  relink();
   scope();
 }
 async function loadOthers() {
@@ -658,7 +730,7 @@ $('random').onclick = () => {
   if (layer) return;
   filter();
   if (!found.length) return;
-  const saved = found.filter(x => !x.ll);
+  const saved = kind === 'thu' ? found : found.filter(x => !x.ll);
   pool = saved.length ? saved : found; pack = pool.slice();
   open($('deck'));
   deal();
