@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="18">
+<meta name="ui-build" content="19">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -139,12 +139,14 @@ article h2{padding-right:92px}
 #newApk{padding:11px 12px;border-radius:8px;background:var(--enamel);color:#fff;text-align:center;text-decoration:none}
 #more{display:block;width:calc(100% - 32px);max-width:668px;margin:8px auto 24px;color:var(--link)}
 article{scroll-margin-top:68px}
+.detail iframe.map{max-width:none;height:min(380px,60vh);background:var(--tint)}
 #pane{display:none}
 /* Unfolded: two equal halves, so the hinge falls on the gap between list and photos. */
 @media (min-width:600px){
   body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
   #pane{display:block;position:sticky;top:0;height:100vh;overflow-y:auto;padding:20px 24px;background:var(--sheet);border-left:1px solid var(--line)}
   #pane .detail iframe{max-width:420px;height:min(740px,calc(100vh - 150px))}
+  #pane .detail iframe.map{max-width:none;height:max(300px,calc(100vh - 230px))}
   #pane h2{font-size:26px}
   .empty{display:flex;margin:0;height:100%;align-items:center;justify-content:center;text-align:center}
   .empty:not(:only-child){display:none}
@@ -188,7 +190,7 @@ article{scroll-margin-top:68px}
 <button id="more" hidden>Xem thêm</button>
 <button id="all" hidden>Về danh sách</button>
 </div>
-<aside id="pane" aria-label="Chi tiết quán"><p class="empty">Chọn một quán bên trái để xem ảnh món.</p></aside>
+<aside id="pane" aria-label="Chi tiết quán"><p class="empty">Chọn một quán bên trái để xem ảnh món hoặc bản đồ.</p></aside>
 <dialog id="sheet" aria-labelledby="sheetName">
   <div class="grab"><h2 id="sheetName">Lọc quán</h2><button id="clear">Xoá lọc</button></div>
   <div class="groups"><div id="groups"></div><a id="findNew" target="_blank" rel="noopener">Tìm quán mới trên Google Maps</a></div>
@@ -420,12 +422,12 @@ function expandable(c, top, act, label, fill) {
 }
 function where(addr, area) {
   const w = el('div', '', 'where');
-  w.append(el('span', addr || 'Chưa có địa chỉ', addr ? 'plate' : ''));
+  w.append(el('span', (addr || 'Chưa có địa chỉ').replace(/,(\s*,)+/g, ','), addr ? 'plate' : ''));
   if (area && area !== 'Chưa rõ') w.append(el('span', area));
   return w;
 }
 function card(x) {
-  const c = el('article', ''), top = el(x.ll ? 'div' : 'button', '', 'place');
+  const c = el('article', ''), top = el('button', '', 'place');
   top.append(el('h2', x.name), el('p', x.dish), where(x.addr, x.area));
   if (x.stars) {
     const m = el('p', '★ ' + x.stars.toLocaleString('vi') + ' ', 'mine');
@@ -451,7 +453,18 @@ function card(x) {
     c.append(memo);
   } else if (w && w.note) top.append(el('p', 'Ghi chú: ' + w.note, 'review'));
   c.append(act);
-  if (x.ll) return c; // no video or photos to open
+  // Places from OpenStreetMap have no video or photos: they open on a map instead.
+  if (x.ll) {
+    expandable(c, top, act, 'Bản đồ', box => {
+      const f = el('iframe', '', 'map wait'), go = el('div', '', 'act');
+      f.src = mapsUrl(x.ll) + '&z=17&hl=vi&output=embed'; // by name Google often lands in the wrong place
+      f.onload = () => f.classList.remove('wait');
+      f.title = 'Bản đồ ' + x.name;
+      go.append(btn('Xem ảnh trên Google Maps', placeUrl(x)), btn('Chỉ đường', 'https://maps.google.com/maps?daddr=' + x.ll));
+      box.append(go, f);
+    });
+    return c;
+  }
   expandable(c, top, act, 'Ảnh món', box => {
     if (x.photos) {
       const strip = el('div', '', 'photos');
