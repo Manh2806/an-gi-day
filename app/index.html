@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="17">
+<meta name="ui-build" content="18">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -177,7 +177,7 @@ article{scroll-margin-top:68px}
 <div class="find">
   <div class="row"><input id="q" type="search" placeholder="Tìm tên quán, món, đường..." aria-label="Tìm quán"><button id="openSheet" aria-haspopup="dialog">Lọc</button></div>
   <!-- These hold the choices; the filter sheet draws them as buttons. -->
-  <div hidden><select id="area"></select><select id="tag"></select><select id="sub"></select><select id="mine"><option value="">Mọi quán</option><option value="5">Tôi chấm 5 sao</option><option value="4">Tôi chấm từ 4 sao</option><option value="1">Đã chấm sao</option><option value="0">Chưa chấm sao</option></select></div>
+  <div hidden><select id="area"></select><select id="tag"></select><select id="sub"></select><select id="look"></select><select id="drink"></select><select id="mine"><option value="">Mọi quán</option><option value="5">Tôi chấm 5 sao</option><option value="4">Tôi chấm từ 4 sao</option><option value="1">Đã chấm sao</option><option value="0">Chưa chấm sao</option></select></div>
 </div>
 <div class="picked" id="picked" hidden></div>
 <div class="sum"><p id="count" role="status">Đang tải...</p><button id="random">Chọn ngẫu nhiên</button></div>
@@ -288,6 +288,59 @@ function fillSub() {
   $('sub').replaceChildren(new Option('Mọi loại ' + t.toLowerCase(), ''), ...values.map(v => new Option(v)));
   $('sub').value = values.includes(old) ? old : '';
 }
+// What a cafe is like and what it serves: whole words looked for in the name and dish, with or without accents.
+const CAFES = {
+  look: {
+    'Học bài, làm việc': 'học bài,học tập,làm việc,deadline,study,studyspace,workspace,working space,coworking,sách,book,books',
+    'View hồ': 'view hồ,view hai hồ,hồ tây,lake,waterfront',
+    'Đường tàu': 'view tàu,đường tàu,train,train street,railway,railways',
+    'Rooftop': 'rooftop,roof top,sân thượng,sky',
+    'Sân vườn, ngoài trời': 'sân vườn,vườn,garden,birdgarden,gardenista,ngoài trời,ban công,vỉa hè',
+    'Decor đẹp, chụp ảnh': 'decor,décor,photobooth,ghibli,vibe,cổ điển,hoài cổ,vintage,retro',
+    'Thú cưng': 'thú cưng,mèo,cat,cats,dog,dogs,pet,pets,jennymiaw',
+    'Board game': 'board game,boardgame',
+    'Mở khuya (từ 23h)': 'mở muộn,mở tới 2h,24h,24 7,xuyên đêm',
+    'Quán chuỗi': 'highlands,starbucks,cộng cà phê,cộng cafe,cộng caphe,cong caphe,aha,katinat,trung nguyên,twitter beans,twitterbeans,kafa,phúc long,maxx,joma,the coffee house,mixue,tocotoco,toco toco,ding tea,laika,laïka,phê la,gong cha,koi,maycha'
+  },
+  drink: {
+    'Trà sữa': 'trà sữa,milk tea,bubble tea,mixue,tocotoco,toco toco,ding tea,gong cha,koi,maycha',
+    'Trà, trà chanh': 'trà,tea,teahouse,tamcha',
+    'Matcha': 'matcha,uji',
+    'Cà phê rang xay': 'rang xay,roast,roaster,roasters,roastery,roast d,specialty,coffee lab',
+    'Nước ép, trái cây': 'sinh tố,nước ép,juice,juices,juicery,smoothie,trái cây,hoa quả,kombucha',
+    'Kem': 'kem,ice cream,gelato,mixue',
+    'Có bánh, đồ ăn': 'bánh,bakery,cake,brunch,bistro,ăn nhẹ,ăn tối,đồ ăn,ăn vặt,pizza,burger,đồ hàn,đồ ý,món âu,món quốc tế,eatery,grill,tart',
+    'Cocktail, rượu, bia': 'cocktail,rượu,wine,pub,bar,bia,beer'
+  }
+};
+for (const id in CAFES) for (const k in CAFES[id]) CAFES[id][k] = CAFES[id][k].split(',').flatMap(w => [' ' + w + ' ', ' ' + plain(w) + ' ']);
+const cafeSeen = new WeakMap();
+function cafeOf(x, id) {
+  let seen = cafeSeen.get(x);
+  if (!seen) {
+    let text = ' ' + (x.name + ' | ' + x.dish).normalize('NFC').toLowerCase().replace(/[\s.,;:()\/&+'’"!|~–-]+/g, ' ').replace(/cà phê la(?= )/, 'cà phê') + ' '; // not the chain Phê La
+    const pick = id => Object.keys(CAFES[id]).filter(k => CAFES[id][k].some(w => text.includes(w)));
+    seen = {look: pick('look')};
+    if (!seen.look.includes(LATE) && opensLate(x.hours || '')) seen.look.push(LATE);
+    const milk = pick('drink').includes('Trà sữa');
+    text = text.replace(/ (trà sữa|tra sua) /g, ' , ').replace(/ kem béo /g, ' , '); // milk tea is not plain tea, a coffee with cream is not ice cream
+    if (milk) text = text.replace(/ tea /g, ' , ');
+    seen.drink = pick('drink').filter(k => k !== 'Trà sữa');
+    if (milk) seen.drink.unshift('Trà sữa');
+    cafeSeen.set(x, seen);
+  }
+  return seen[id];
+}
+const LATE = 'Mở khuya (từ 23h)';
+const opensLate = h => /24\/7/.test(h) || [...h.matchAll(/[-–]\s*(\d{1,2}):\d\d/g)].some(m => +m[1] >= 23 || +m[1] < 5);
+function fillCafe() {
+  for (const id in CAFES) {
+    const old = $(id).value, have = new Set(kind === 'cafe' ? listOf(kind).flatMap(x => cafeOf(x, id)) : []);
+    $(id).replaceChildren(new Option(id === 'look' ? 'Mọi kiểu quán' : 'Mọi loại đồ uống', ''), ...Object.keys(CAFES[id]).filter(k => have.has(k)).map(k => new Option(k)));
+    $(id).value = have.has(old) ? old : '';
+  }
+}
+const FILTERS = ['area', 'tag', 'sub', 'look', 'drink', 'mine'];
 let meal = '';
 function isMeal(x, m) {
   if (!m) return true;
@@ -440,7 +493,8 @@ const mealNow = () => kind === 'an' ? meal : '';
 function filter() {
   fillSub();
   const a = $('area').value, s = $('sub').value, t = s && !s.endsWith('khác') ? s : $('tag').value, m = mealNow();
-  const what = [$('q').value.trim(), t.split(/ \/ | \(/)[0]].filter(Boolean).join(' ') || (kind === 'cafe' ? 'quán cafe đẹp' : m === 'snack' ? 'ăn vặt ngon' : 'quán ăn ngon');
+  const look = $('look').value, style = look && 'cafe ' + (look === 'Quán chuỗi' ? '' : look.split(/, | \(/)[0].toLowerCase());
+  const what = [$('q').value.trim(), t.split(/ \/ | \(/)[0], style.trim(), $('drink').value.replace(/^Có /, '').split(', ')[0].toLowerCase()].filter(Boolean).join(' ') || (kind === 'cafe' ? 'quán cafe đẹp' : m === 'snack' ? 'ăn vặt ngon' : 'quán ăn ngon');
   $('findNew').href = mapsUrl([what, a === 'Chưa rõ' ? '' : a.split(' / ')[0], 'Hà Nội'].filter(Boolean).join(' '));
   show(listOf(kind).filter(matcher()));
   chosen();
@@ -448,15 +502,16 @@ function filter() {
 // skip leaves one choice out, to count what each of its values would give.
 function matcher(skip) {
   const q = plain($('q').value.trim()), m = mealNow();
-  const [a, t, mine] = ['area', 'tag', 'mine'].map(id => id === skip ? '' : $(id).value);
+  const [a, t, look, drink, mine] = ['area', 'tag', 'look', 'drink', 'mine'].map(id => id === skip ? '' : $(id).value);
   const s = skip === 'sub' || !t ? '' : $('sub').value;
   return x => isMeal(x, m) && (!a || x.area === a) && (!t || x.tags.includes(t)) && (!s || subOf(x, t).includes(s)) &&
+    (!look || cafeOf(x, 'look').includes(look)) && (!drink || cafeOf(x, 'drink').includes(drink)) &&
     (!mine || (mine === '0' ? !x.stars : x.stars >= +mine)) &&
     (!q || plain(x.name + ' ' + x.dish + ' ' + x.addr).includes(q));
 }
 // What is filtered stays visible above the list; a tap takes it off.
 function chosen() {
-  const on = ['area', $('sub').value ? 'sub' : 'tag', 'mine'].filter(id => $(id).value); // Bún riêu says Bún already
+  const on = FILTERS.filter(id => $(id).value && !(id === 'tag' && $('sub').value)); // Bún riêu says Bún already
   $('openSheet').textContent = on.length ? 'Lọc (' + on.length + ')' : 'Lọc';
   $('openSheet').className = on.length ? 'has' : '';
   $('picked').hidden = !on.length;
@@ -517,6 +572,7 @@ function scope() {
   $('meals').hidden = kind !== 'an';
   slide('.meals', 'meal', meal);
   if (kind === 'cafe') $('tag').value = '';
+  fillCafe();
   $('q').placeholder = kind === 'cafe' ? 'Tìm tên quán, đồ uống, đường...' : 'Tìm tên quán, món, đường...';
   filter();
 }
@@ -648,9 +704,9 @@ function paint() {
     sub.dataset.tag = t;
     sub.replaceChildren(...(SUB[t] ? choices('sub', 'Loại ' + t.toLowerCase()) : []));
   }
-  for (const id of ['area', 'tag', 'sub', 'mine']) {
+  for (const id of FILTERS) {
     const rest = listOf(kind).filter(matcher(id)), n = {};
-    if (id !== 'mine') rest.forEach(x => (id === 'area' ? [x.area] : id === 'sub' ? subOf(x, t) : x.tags).forEach(v => { n[v] = (n[v] || 0) + 1; }));
+    if (id !== 'mine') rest.forEach(x => (id === 'area' ? [x.area] : id === 'sub' ? subOf(x, t) : CAFES[id] ? cafeOf(x, id) : x.tags).forEach(v => { n[v] = (n[v] || 0) + 1; }));
     document.querySelectorAll('#groups [data-of=' + id + '] button').forEach(b => {
       b.setAttribute('aria-pressed', b.value === $(id).value);
       if (id === 'mine' || !b.value) return;
@@ -659,12 +715,12 @@ function paint() {
     });
   }
   $('closeSheet').textContent = found.length ? 'Xem ' + found.length + ' quán' : 'Không có quán nào, đổi lựa chọn khác';
-  $('clear').style.visibility = ['area', 'tag', 'mine'].some(id => $(id).value) ? '' : 'hidden';
+  $('clear').style.visibility = FILTERS.some(id => $(id).value) ? '' : 'hidden';
 }
 $('openSheet').onclick = () => {
   if (layer) return;
-  const groups = [['area', 'Khu vực'], ['tag', 'Loại món'], ['mine', 'Đánh giá của tôi']]
-    .filter(([id]) => id === 'mine' ? items.some(x => x.stars) : id === 'area' || kind !== 'cafe');
+  const groups = [['area', 'Khu vực'], ['tag', 'Loại món'], ['look', 'Kiểu quán'], ['drink', 'Đồ uống, đồ ăn kèm'], ['mine', 'Đánh giá của tôi']]
+    .filter(([id]) => id === 'mine' ? items.some(x => x.stars) : id === 'area' || !!CAFES[id] === (kind === 'cafe'));
   $('groups').replaceChildren(...groups.flatMap(([id, title]) => {
     const parts = choices(id, title);
     if (id === 'tag') { const box = el('div', ''); box.id = 'subBox'; parts.push(box); }
@@ -677,7 +733,7 @@ $('openSheet').onclick = () => {
 };
 $('closeSheet').onclick = () => shutSheet(false);
 $('sheet').onclick = e => { if (e.target === $('sheet')) shutSheet(false); }; // the dimmed area outside
-$('clear').onclick = () => { ['area', 'tag', 'mine'].forEach(id => { $(id).value = ''; }); filter(); paint(); };
+$('clear').onclick = () => { FILTERS.forEach(id => { $(id).value = ''; }); filter(); paint(); };
 
 // Follows a finger, then says how far and how fast it went; a cancelled touch counts as no movement.
 function drag(e, from, moved, ended) {
