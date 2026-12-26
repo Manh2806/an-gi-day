@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="19">
+<meta name="ui-build" content="20">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -31,6 +31,7 @@ h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:ins
 .mine{color:var(--ink);font-weight:700}
 .mine small{font-size:14px;font-weight:400;color:var(--mute)}
 .review{color:var(--ink)}
+.cmt{margin-top:6px;padding-left:10px;border-left:3px solid var(--line);font-size:15px;line-height:1.45}
 .photos{display:flex;gap:8px;overflow-x:auto;margin-top:12px;scroll-snap-type:x proximity}
 .photos img{flex:0 0 78%;width:78%;height:240px;object-fit:cover;border-radius:8px;background:var(--tint);scroll-snap-align:start}
 .photos img:only-child{flex-basis:100%;width:100%}
@@ -224,11 +225,12 @@ function keepWant() {
   try { localStorage.setItem('want', JSON.stringify(want)); return true; } catch (e) { return false; }
 }
 // After an update, point saved places at the new copy; an address may have been corrected meanwhile.
+const onlyOne = (all, link) => { const same = link ? all.filter(x => x.link === link) : []; return same.length === 1 ? same[0] : null; };
 function relink() {
   if (!want.length) return;
   const all = items.concat(others), byId = new Map(all.map(x => [idOf(x), x]));
   want.forEach(w => {
-    const x = byId.get(w.id) || all.find(x => x.name === w.x.name && (x.link ? x.link === w.x.link : x.ll === w.x.ll));
+    const x = byId.get(w.id) || all.find(x => x.name === w.x.name && (x.link ? x.link === w.x.link : x.ll === w.x.ll)) || onlyOne(all, w.x.link); // renamed since
     if (x) { w.id = idOf(x); w.x = x; }
   });
   keepWant();
@@ -436,6 +438,7 @@ function card(x) {
   }
   if (x.review) top.append(el('p', x.review, 'review'));
   if (x.price) top.append(el('p', x.price, 'price'));
+  if (x.cmt) top.append(el('p', 'Bình luận: ' + x.cmt, 'cmt'));
   if (x.note) top.append(el('p', 'Địa chỉ lấy từ ' + x.note, 'note'));
   const act = el('div', '', 'act');
   act.append(btn('Sao, đánh giá', placeUrl(x)));
@@ -520,7 +523,7 @@ function matcher(skip) {
   return x => isMeal(x, m) && (!a || x.area === a) && (!t || x.tags.includes(t)) && (!s || subOf(x, t).includes(s)) &&
     (!look || cafeOf(x, 'look').includes(look)) && (!drink || cafeOf(x, 'drink').includes(drink)) &&
     (!mine || (mine === '0' ? !x.stars : x.stars >= +mine)) &&
-    (!q || plain(x.name + ' ' + x.dish + ' ' + x.addr).includes(q));
+    (!q || plain(x.name + ' ' + x.dish + ' ' + x.addr + ' ' + (x.cmt || '')).includes(q));
 }
 // What is filtered stays visible above the list; a tap takes it off.
 function chosen() {

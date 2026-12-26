@@ -66,6 +66,8 @@ def main():
             'link': get('Link video'), 'note': note if note.startswith('Google') else '',
             'tags': [t for t in get('Nhãn món').split('|') if t],
         }
+        if get('Bình luận TikTok'):
+            x['cmt'] = get('Bình luận TikTok')
         s, review = stars(get('Sao của tôi')), get('Nhận xét của tôi')
         stt = get('STT').split('.')[0]
         mine = photos.get(int(stt), []) if stt.isdigit() else []
