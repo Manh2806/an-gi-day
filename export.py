@@ -68,6 +68,8 @@ def main():
         }
         if get('Bình luận TikTok'):
             x['cmt'] = get('Bình luận TikTok')
+        if get('Mức giá'):
+            x['tier'] = get('Mức giá')
         s, review = stars(get('Sao của tôi')), get('Nhận xét của tôi')
         stt = get('STT').split('.')[0]
         mine = photos.get(int(stt), []) if stt.isdigit() else []

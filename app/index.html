@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="21">
+<meta name="ui-build" content="22">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -180,7 +180,7 @@ article{scroll-margin-top:68px}
 <div class="find">
   <div class="row"><input id="q" type="search" placeholder="Tìm tên quán, món, đường..." aria-label="Tìm quán"><button id="openSheet" aria-haspopup="dialog">Lọc</button></div>
   <!-- These hold the choices; the filter sheet draws them as buttons. -->
-  <div hidden><select id="area"></select><select id="tag"></select><select id="sub"></select><select id="look"></select><select id="drink"></select><select id="mine"><option value="">Mọi quán</option><option value="5">Tôi chấm 5 sao</option><option value="4">Tôi chấm từ 4 sao</option><option value="1">Đã chấm sao</option><option value="0">Chưa chấm sao</option></select></div>
+  <div hidden><select id="cost"><option value="">Mọi mức giá</option><option>Bình dân</option><option>Tầm trung</option><option>Sang trọng</option></select><select id="area"></select><select id="tag"></select><select id="sub"></select><select id="look"></select><select id="drink"></select><select id="mine"><option value="">Mọi quán</option><option value="5">Tôi chấm 5 sao</option><option value="4">Tôi chấm từ 4 sao</option><option value="1">Đã chấm sao</option><option value="0">Chưa chấm sao</option></select></div>
 </div>
 <div class="picked" id="picked" hidden></div>
 <div class="sum"><p id="count" role="status">Đang tải...</p><button id="random">Chọn ngẫu nhiên</button></div>
@@ -344,7 +344,7 @@ function fillCafe() {
     $(id).value = have.has(old) ? old : '';
   }
 }
-const FILTERS = ['area', 'tag', 'sub', 'look', 'drink', 'mine'];
+const FILTERS = ['cost', 'area', 'tag', 'sub', 'look', 'drink', 'mine'];
 let meal = '';
 function isMeal(x, m) {
   if (!m) return true;
@@ -353,6 +353,30 @@ function isMeal(x, m) {
   // Without a telling tag the name decides; anything else is taken for a proper meal.
   const snack = food.length ? food.some(t => SNACK.includes(t)) : /ăn vặt|bánh|chè|kem|nem chua|sữa chua|donut/i.test(x.name + ' ' + x.dish);
   return m === 'snack' ? snack : food.length ? food.some(t => !SNACK.includes(t)) : !snack;
+}
+
+// Price level: set by hand, else read from the price, else told by the kind of place; '' when nothing says.
+const POSH = /fine dining|omakase|steak ?house|michelin [1-3] sao|sofitel|metropole|marriott|intercontinental|sheraton/;
+const MIDDLE = /buffet|sushi|sashimi|bbq|lẩu|nhà hàng/;
+const STREET = /(^| )(bún|phở|miến|xôi|cháo|bánh mì|bánh cuốn|bánh đa|ốc|nem|chè|nộm|ăn vặt|quán cóc|vỉa hè)( |,|$)/;
+// One person's share in thousands of dong, the middle of a range; 0 when the text holds no amount.
+function perHead(price) {
+  const s = price.toLowerCase().replace(/(\d)\.(\d{3})/g, '$1$2');
+  const n = [...s.matchAll(/\d+(?=\s*(?:k(?![a-z])|[-–]\s*\d+\s*k))/g)].map(m => +m[0]);
+  return n.length ? (Math.min(...n) + Math.max(...n)) / 2 / (+(s.match(/(\d)\s*người/) || [])[1] || 1) : 0;
+}
+const tierSeen = new WeakMap();
+function tierOf(x) {
+  let t = tierSeen.get(x);
+  if (t !== undefined) return t;
+  const n = perHead(x.price || ''), drinks = x.tags.every(g => g === CAFE);
+  const text = (x.name + ' ' + x.dish).normalize('NFC').toLowerCase();
+  if (x.tier) t = x.tier;
+  else if (/bình dân/i.test(x.price || '')) t = 'Bình dân';
+  else if (n) t = n <= (drinks ? 50 : 100) ? 'Bình dân' : (drinks ? n <= 100 : n < 500) ? 'Tầm trung' : 'Sang trọng';
+  else t = POSH.test(text) ? 'Sang trọng' : drinks ? '' : MIDDLE.test(text) ? 'Tầm trung' : STREET.test(text) ? 'Bình dân' : '';
+  tierSeen.set(x, t);
+  return t;
 }
 
 function el(tag, text, cls) {
@@ -468,6 +492,17 @@ function card(x) {
     });
     return c;
   }
+  if (!x.photos && !/\/(video|photo|post|p)\//.test(x.link)) {
+    expandable(c, top, act, 'Bản đồ', box => {
+      const f = el('iframe', '', 'map wait'), go = el('div', '', 'act');
+      f.src = 'https://maps.google.com/maps?q=' + encodeURIComponent(x.name + ' ' + x.addr + ' Hà Nội') + '&z=17&hl=vi&output=embed';
+      f.onload = () => f.classList.remove('wait');
+      f.title = 'Bản đồ ' + x.name;
+      go.append(btn('Xem ảnh trên Google Maps', placeUrl(x)));
+      box.append(go, f);
+    });
+    return c;
+  }
   expandable(c, top, act, 'Ảnh món', box => {
     if (x.photos) {
       const strip = el('div', '', 'photos');
@@ -511,7 +546,8 @@ function filter() {
   fillSub();
   const a = $('area').value, s = $('sub').value, t = s && !s.endsWith('khác') ? s : $('tag').value, m = mealNow();
   const look = $('look').value, style = look && 'cafe ' + (look === 'Quán chuỗi' ? '' : look.split(/, | \(/)[0].toLowerCase());
-  const what = [$('q').value.trim(), t.split(/ \/ | \(/)[0], style.trim(), $('drink').value.replace(/^Có /, '').split(', ')[0].toLowerCase()].filter(Boolean).join(' ') || (kind === 'cafe' ? 'quán cafe đẹp' : m === 'snack' ? 'ăn vặt ngon' : 'quán ăn ngon');
+  const cost = $('cost').value.toLowerCase(), words = [$('q').value.trim(), t.split(/ \/ | \(/)[0], style.trim(), $('drink').value.replace(/^Có /, '').split(', ')[0].toLowerCase()].filter(Boolean).join(' ') || (kind === 'cafe' ? 'quán cafe đẹp' : m === 'snack' ? 'ăn vặt ngon' : 'quán ăn ngon');
+  const what = (words + ' ' + cost).trim();
   $('findNew').href = mapsUrl([what, a === 'Chưa rõ' ? '' : a.split(' / ')[0], 'Hà Nội'].filter(Boolean).join(' '));
   show(listOf(kind).filter(matcher()));
   chosen();
@@ -519,9 +555,9 @@ function filter() {
 // skip leaves one choice out, to count what each of its values would give.
 function matcher(skip) {
   const q = plain($('q').value.trim()), m = mealNow();
-  const [a, t, look, drink, mine] = ['area', 'tag', 'look', 'drink', 'mine'].map(id => id === skip ? '' : $(id).value);
+  const [cost, a, t, look, drink, mine] = ['cost', 'area', 'tag', 'look', 'drink', 'mine'].map(id => id === skip ? '' : $(id).value);
   const s = skip === 'sub' || !t ? '' : $('sub').value;
-  return x => isMeal(x, m) && (!a || x.area === a) && (!t || x.tags.includes(t)) && (!s || subOf(x, t).includes(s)) &&
+  return x => isMeal(x, m) && (!cost || tierOf(x) === cost) && (!a || x.area === a) && (!t || x.tags.includes(t)) && (!s || subOf(x, t).includes(s)) &&
     (!look || cafeOf(x, 'look').includes(look)) && (!drink || cafeOf(x, 'drink').includes(drink)) &&
     (!mine || (mine === '0' ? !x.stars : x.stars >= +mine)) &&
     (!q || plain(x.name + ' ' + x.dish + ' ' + x.addr + ' ' + (x.cmt || '')).includes(q));
@@ -723,7 +759,7 @@ function paint() {
   }
   for (const id of FILTERS) {
     const rest = listOf(kind).filter(matcher(id)), n = {};
-    if (id !== 'mine') rest.forEach(x => (id === 'area' ? [x.area] : id === 'sub' ? subOf(x, t) : CAFES[id] ? cafeOf(x, id) : x.tags).forEach(v => { n[v] = (n[v] || 0) + 1; }));
+    if (id !== 'mine') rest.forEach(x => (id === 'cost' ? [tierOf(x)] : id === 'area' ? [x.area] : id === 'sub' ? subOf(x, t) : CAFES[id] ? cafeOf(x, id) : x.tags).forEach(v => { n[v] = (n[v] || 0) + 1; }));
     document.querySelectorAll('#groups [data-of=' + id + '] button').forEach(b => {
       b.setAttribute('aria-pressed', b.value === $(id).value);
       if (id === 'mine' || !b.value) return;
@@ -736,8 +772,8 @@ function paint() {
 }
 $('openSheet').onclick = () => {
   if (layer) return;
-  const groups = [['area', 'Khu vực'], ['tag', 'Loại món'], ['look', 'Kiểu quán'], ['drink', 'Đồ uống, đồ ăn kèm'], ['mine', 'Đánh giá của tôi']]
-    .filter(([id]) => id === 'mine' ? items.some(x => x.stars) : id === 'area' || !!CAFES[id] === (kind === 'cafe'));
+  const groups = [['cost', 'Mức giá'], ['area', 'Khu vực'], ['tag', 'Loại món'], ['look', 'Kiểu quán'], ['drink', 'Đồ uống, đồ ăn kèm'], ['mine', 'Đánh giá của tôi']]
+    .filter(([id]) => id === 'mine' ? items.some(x => x.stars) : id === 'area' || id === 'cost' || !!CAFES[id] === (kind === 'cafe'));
   $('groups').replaceChildren(...groups.flatMap(([id, title]) => {
     const parts = choices(id, title);
     if (id === 'tag') { const box = el('div', ''); box.id = 'subBox'; parts.push(box); }
