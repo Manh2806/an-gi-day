@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="20">
+<meta name="ui-build" content="21">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -442,7 +442,7 @@ function card(x) {
   if (x.note) top.append(el('p', 'Địa chỉ lấy từ ' + x.note, 'note'));
   const act = el('div', '', 'act');
   act.append(btn('Sao, đánh giá', placeUrl(x)));
-  if (x.link.startsWith('https://')) act.append(btn(x.link.includes('threads.com') ? 'Threads' : 'TikTok', x.link));
+  if (x.link.startsWith('https://')) act.append(btn(x.link.includes('threads.com') ? 'Threads' : x.link.includes('instagram.com') ? 'Instagram' : 'TikTok', x.link));
   if (x.hours) top.append(el('p', 'Giờ mở cửa: ' + x.hours, 'note'));
   if (x.ll) top.append(el('p', 'Từ OpenStreetMap', 'note'));
   c.append(top, saveButton(x));
@@ -480,11 +480,12 @@ function card(x) {
     }
     const id = (x.link.match(/\/(?:video|photo)\/(\d+)/) || [])[1];
     const th = /^https:\/\/www\.threads\.com\/@[\w.]+\/post\/[\w-]+$/.test(x.link);
-    if (id || th) {
+    const ig = /^https:\/\/www\.instagram\.com\/p\/[\w-]+\/$/.test(x.link);
+    if (id || th || ig) {
       const f = el('iframe', '');
-      f.src = th ? x.link + '/embed' : 'https://www.tiktok.com/player/v1/' + id + '?autoplay=0&rel=0&description=1';
+      f.src = th ? x.link + '/embed' : ig ? x.link + 'embed' : 'https://www.tiktok.com/player/v1/' + id + '?autoplay=0&rel=0&description=1';
       f.className = 'wait'; f.onload = () => f.classList.remove('wait');
-      f.title = (th ? 'Bài viết ' : 'Video ') + x.name; f.allow = 'fullscreen; encrypted-media';
+      f.title = (th || ig ? 'Bài viết ' : 'Video ') + x.name; f.allow = 'fullscreen; encrypted-media';
       box.append(f);
     }
   });
