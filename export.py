@@ -8,6 +8,8 @@ from pathlib import Path
 from openpyxl import load_workbook
 from PIL import Image, ImageOps
 
+from geo import locate
+
 HERE = Path(__file__).resolve().parent
 BOOK = HERE / 'QuanAn_TikTok_Favorites.xlsx'
 SHOTS = HERE / 'anh-cua-toi'   # 12.jpg, 12-2.jpg ... : photos of the place whose STT is 12
@@ -73,6 +75,9 @@ def main():
         s, review = stars(get('Sao của tôi')), get('Nhận xét của tôi')
         stt = get('STT').split('.')[0]
         mine = photos.get(int(stt), []) if stt.isdigit() else []
+        pos = locate(x['name'], x['addr'], x['area'])
+        if pos:
+            x['pos'] = pos
         if s:
             x['stars'] = s
         if review:

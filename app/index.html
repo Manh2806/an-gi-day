@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="22">
+<meta name="ui-build" content="23">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -111,8 +111,12 @@ dialog::backdrop{background:rgba(8,16,36,.6)}
 #credit{margin:0;padding:0 16px 12px;font-size:13px;text-align:center}
 #credit a{color:var(--link)}
 .kinds button[aria-pressed=true]{background:#fff;color:#143a7a;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #143a7a}
-.sum{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;max-width:700px;margin:auto}
-#count{margin:0}
+.sum{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;max-width:700px;margin:auto}
+#count{margin:0;flex:1 1 170px}
+.go{display:flex;flex:none;gap:8px;margin-left:auto}
+#near{width:auto;white-space:nowrap;font-weight:500}
+#near[aria-pressed=true]{background:var(--enamel);border-color:var(--enamel);color:#fff;font-weight:700}
+.far{color:var(--link);font-weight:700}
 #random{flex:none;width:auto;background:var(--kumquat);border-color:var(--kumquat);color:#13213d;font-weight:700}
 main{max-width:700px;margin:auto}
 article{position:relative;background:var(--sheet);padding:16px;border-bottom:8px solid var(--ground)}
@@ -180,10 +184,10 @@ article{scroll-margin-top:68px}
 <div class="find">
   <div class="row"><input id="q" type="search" placeholder="Tìm tên quán, món, đường..." aria-label="Tìm quán"><button id="openSheet" aria-haspopup="dialog">Lọc</button></div>
   <!-- These hold the choices; the filter sheet draws them as buttons. -->
-  <div hidden><select id="cost"><option value="">Mọi mức giá</option><option>Bình dân</option><option>Tầm trung</option><option>Sang trọng</option></select><select id="area"></select><select id="tag"></select><select id="sub"></select><select id="look"></select><select id="drink"></select><select id="mine"><option value="">Mọi quán</option><option value="5">Tôi chấm 5 sao</option><option value="4">Tôi chấm từ 4 sao</option><option value="1">Đã chấm sao</option><option value="0">Chưa chấm sao</option></select></div>
+  <div hidden><select id="dist"><option value="">Mọi khoảng cách</option><option value="1">Dưới 1 km</option><option value="3">Dưới 3 km</option><option value="5">Dưới 5 km</option></select><select id="cost"><option value="">Mọi mức giá</option><option>Bình dân</option><option>Tầm trung</option><option>Sang trọng</option></select><select id="area"></select><select id="tag"></select><select id="sub"></select><select id="look"></select><select id="drink"></select><select id="mine"><option value="">Mọi quán</option><option value="5">Tôi chấm 5 sao</option><option value="4">Tôi chấm từ 4 sao</option><option value="1">Đã chấm sao</option><option value="0">Chưa chấm sao</option></select></div>
 </div>
 <div class="picked" id="picked" hidden></div>
-<div class="sum"><p id="count" role="status">Đang tải...</p><button id="random">Chọn ngẫu nhiên</button></div>
+<div class="sum"><p id="count" role="status">Đang tải...</p><div class="go"><button id="near" aria-pressed="false">Gần tôi</button><button id="random">Chọn ngẫu nhiên</button></div></div>
 <a id="newApk" hidden href="https://github.com/Manh2806/an-gi-day/releases/latest/download/AnGiDay.apk" target="_blank" rel="noopener">Có bản app mới, bấm để tải APK</a>
 <button id="newUi" hidden>Có phiên bản mới, bấm để dùng</button>
 <p id="credit" hidden>Có thêm quán từ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© người đóng góp OpenStreetMap</a></p>
@@ -269,6 +273,8 @@ const SUB = {
     'Bún bò Huế': /bun bo hue/, 'Bún ốc': /bun oc\b/, 'Bún ngan / vịt': /bun (mien )?(ngan|vit|mang)\b/, 'Bún thang': /bun thang/,
     'Bún sườn / mọc / dọc mùng': /bun (suon|moc|doc mung|bung|xuong|long)\b/, 'Bún hải sản / Thái': /bun (hai san|thai|canh ghe|ghe|hen)\b/,
     'Bún trộn / Bò Nam Bộ': /bun (tron|bo nam|bo tron|thit nuong)/, 'Bún mắm': /bun mam/},
+  'Gà / Vịt / Ngan': {'Gà tần': /\bga (ac )?tan\b/, 'Gà rán': /\bga ran\b|ga (kfc|popeyes|lotteria)\b|fried chicken/, 'Gà nướng / quay': /\bga (nuong|quay|u muoi)\b/,
+    'Vịt': /\bvit\b/, 'Ngan': /\bngan\b/},
   'Phở': {'Phở bò': /\bbo\b(?! (hue|nam bo))|sot vang|tai lan|pho thin\b|ly quoc su/, 'Phở gà': /\bga\b/, 'Phở cuốn': /pho cuon\b/,
     'Phở xào / chiên phồng': /pho (xao|chien)/, 'Phở trộn / chua': /pho (tron|chua|kho)\b/, 'Phở vịt / ngan': /pho (vit|ngan)\b/}
 };
@@ -344,7 +350,7 @@ function fillCafe() {
     $(id).value = have.has(old) ? old : '';
   }
 }
-const FILTERS = ['cost', 'area', 'tag', 'sub', 'look', 'drink', 'mine'];
+const FILTERS = ['dist', 'cost', 'area', 'tag', 'sub', 'look', 'drink', 'mine'];
 let meal = '';
 function isMeal(x, m) {
   if (!m) return true;
@@ -378,6 +384,14 @@ function tierOf(x) {
   tierSeen.set(x, t);
   return t;
 }
+
+// Where the phone is, while "Gần tôi" is on; it never leaves the phone. Saved places carry a rough pos, map places ll.
+let here = null, appVer = 0;
+function kmOf(x) {
+  const [a, b] = (x.pos || x.ll || '').split(',').map(Number);
+  return here && b ? Math.hypot((a - here[0]) * 111.2, (b - here[1]) * 103.8) : 1e9; // unknown goes last
+}
+const farText = k => k < 0.95 ? '~' + Math.max(50, Math.round(k * 20) * 50) + ' m' : '~' + k.toLocaleString('vi', {maximumFractionDigits: 1}) + ' km';
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -455,6 +469,7 @@ function where(addr, area) {
 function card(x) {
   const c = el('article', ''), top = el('button', '', 'place');
   top.append(el('h2', x.name), el('p', x.dish), where(x.addr, x.area));
+  if (kmOf(x) < 1e9) top.append(el('p', 'Cách bạn ' + farText(kmOf(x)), 'far'));
   if (x.stars) {
     const m = el('p', '★ ' + x.stars.toLocaleString('vi') + ' ', 'mine');
     m.append(el('small', 'tôi chấm'));
@@ -466,6 +481,7 @@ function card(x) {
   if (x.note) top.append(el('p', 'Địa chỉ lấy từ ' + x.note, 'note'));
   const act = el('div', '', 'act');
   act.append(btn('Sao, đánh giá', placeUrl(x)));
+  if (here && !x.ll) act.append(btn('Chỉ đường', 'https://maps.google.com/maps?daddr=' + encodeURIComponent(queryOf(x))));
   if (x.link.startsWith('https://')) act.append(btn(x.link.includes('threads.com') ? 'Threads' : x.link.includes('instagram.com') ? 'Instagram' : 'TikTok', x.link));
   if (x.hours) top.append(el('p', 'Giờ mở cửa: ' + x.hours, 'note'));
   if (x.ll) top.append(el('p', 'Từ OpenStreetMap', 'note'));
@@ -536,7 +552,7 @@ function show(list) {
   $('all').hidden = true;
   if (closeOpen) closeOpen();
   $('list').replaceChildren();
-  $('count').textContent = list.length + (kind === 'thu' ? ' quán muốn thử' : ' quán, cập nhật ' + updated);
+  $('count').textContent = list.length + (here ? ' quán, gần bạn trước (đường chim bay)' : kind === 'thu' ? ' quán muốn thử' : ' quán, cập nhật ' + updated);
   $('random').hidden = !list.length;
   page();
   if (kind === 'thu' && !list.length) $('list').append(el('p', want.length ? 'Không có quán nào khớp. Đổi từ khoá hoặc bỏ bớt lọc.' : 'Chưa có quán nào. Sang mục Ăn hoặc Cafe rồi bấm Lưu ở quán bạn muốn thử.', 'blank'));
@@ -549,15 +565,16 @@ function filter() {
   const cost = $('cost').value.toLowerCase(), words = [$('q').value.trim(), t.split(/ \/ | \(/)[0], style.trim(), $('drink').value.replace(/^Có /, '').split(', ')[0].toLowerCase()].filter(Boolean).join(' ') || (kind === 'cafe' ? 'quán cafe đẹp' : m === 'snack' ? 'ăn vặt ngon' : 'quán ăn ngon');
   const what = (words + ' ' + cost).trim();
   $('findNew').href = mapsUrl([what, a === 'Chưa rõ' ? '' : a.split(' / ')[0], 'Hà Nội'].filter(Boolean).join(' '));
-  show(listOf(kind).filter(matcher()));
+  const list = listOf(kind).filter(matcher());
+  show(here ? list.map(x => [kmOf(x), x]).sort((a, b) => a[0] - b[0]).map(p => p[1]) : list);
   chosen();
 }
 // skip leaves one choice out, to count what each of its values would give.
 function matcher(skip) {
   const q = plain($('q').value.trim()), m = mealNow();
-  const [cost, a, t, look, drink, mine] = ['cost', 'area', 'tag', 'look', 'drink', 'mine'].map(id => id === skip ? '' : $(id).value);
+  const [dist, cost, a, t, look, drink, mine] = ['dist', 'cost', 'area', 'tag', 'look', 'drink', 'mine'].map(id => id === skip ? '' : $(id).value);
   const s = skip === 'sub' || !t ? '' : $('sub').value;
-  return x => isMeal(x, m) && (!cost || tierOf(x) === cost) && (!a || x.area === a) && (!t || x.tags.includes(t)) && (!s || subOf(x, t).includes(s)) &&
+  return x => isMeal(x, m) && (!dist || kmOf(x) <= +dist) && (!cost || tierOf(x) === cost) && (!a || x.area === a) && (!t || x.tags.includes(t)) && (!s || subOf(x, t).includes(s)) &&
     (!look || cafeOf(x, 'look').includes(look)) && (!drink || cafeOf(x, 'drink').includes(drink)) &&
     (!mine || (mine === '0' ? !x.stars : x.stars >= +mine)) &&
     (!q || plain(x.name + ' ' + x.dish + ' ' + x.addr + ' ' + (x.cmt || '')).includes(q));
@@ -691,6 +708,7 @@ async function checkUi(manual) {
     const r = await fetch('ui-update', {cache: 'no-store'});
     if (!r.ok) return;
     const {status, app = 0} = await r.json(); // versions before 1.12 do not report their number
+    appVer = app;
     checkApk(app);
     if (status === 'new') { if (manual) location.reload(); else $('newUi').hidden = false; }
   } catch (e) {}
@@ -706,6 +724,28 @@ async function start() {
 }
 $('q').addEventListener('input', () => { filter(); scrollTo(0, 0); });
 $('more').onclick = page;
+function nearState(text) {
+  $('near').textContent = text || 'Gần tôi';
+  $('near').setAttribute('aria-pressed', !!here);
+}
+$('near').onclick = () => {
+  if (here) { here = null; $('dist').value = ''; nearState(); filter(); return; }
+  if ($('near').disabled) return;
+  let watch = 0;
+  const fail = why => { clearTimeout(watch); $('near').disabled = false; nearState(); $('count').textContent = why; };
+  const off = 'Chưa xác định được vị trí. Bật định vị (GPS) rồi thử lại.';
+  // APK 1.15 and older cannot ask for the location.
+  if (appVer && appVer < 16) { $('newApk').hidden = false; return fail('Cần bản app mới để dùng định vị: bấm dòng tải APK bên dưới.'); }
+  if (!navigator.geolocation) return fail(off);
+  watch = setTimeout(() => fail(off), 30000);
+  $('near').disabled = true; nearState('Đang định vị...');
+  navigator.geolocation.getCurrentPosition(p => {
+    clearTimeout(watch); $('near').disabled = false;
+    here = [p.coords.latitude, p.coords.longitude];
+    nearState(); filter(); scrollTo(0, 0);
+  }, e => fail(e.code === 1 ? 'Chưa được phép dùng vị trí. Vào Cài đặt, mục Ứng dụng, Ăn gì đây, Quyền, bật Vị trí.' : off),
+  {enableHighAccuracy: true, timeout: 20000, maximumAge: 60000});
+};
 $('reload').onclick = async () => { await load(true); asked = false; await loadOthers(); checkUi(true); };
 $('newUi').onclick = () => location.reload();
 
@@ -759,7 +799,7 @@ function paint() {
   }
   for (const id of FILTERS) {
     const rest = listOf(kind).filter(matcher(id)), n = {};
-    if (id !== 'mine') rest.forEach(x => (id === 'cost' ? [tierOf(x)] : id === 'area' ? [x.area] : id === 'sub' ? subOf(x, t) : CAFES[id] ? cafeOf(x, id) : x.tags).forEach(v => { n[v] = (n[v] || 0) + 1; }));
+    if (id !== 'mine') rest.forEach(x => (id === 'dist' ? ['1', '3', '5'].filter(r => kmOf(x) <= +r) : id === 'cost' ? [tierOf(x)] : id === 'area' ? [x.area] : id === 'sub' ? subOf(x, t) : CAFES[id] ? cafeOf(x, id) : x.tags).forEach(v => { n[v] = (n[v] || 0) + 1; }));
     document.querySelectorAll('#groups [data-of=' + id + '] button').forEach(b => {
       b.setAttribute('aria-pressed', b.value === $(id).value);
       if (id === 'mine' || !b.value) return;
@@ -772,8 +812,8 @@ function paint() {
 }
 $('openSheet').onclick = () => {
   if (layer) return;
-  const groups = [['cost', 'Mức giá'], ['area', 'Khu vực'], ['tag', 'Loại món'], ['look', 'Kiểu quán'], ['drink', 'Đồ uống, đồ ăn kèm'], ['mine', 'Đánh giá của tôi']]
-    .filter(([id]) => id === 'mine' ? items.some(x => x.stars) : id === 'area' || id === 'cost' || !!CAFES[id] === (kind === 'cafe'));
+  const groups = [['dist', 'Khoảng cách'], ['cost', 'Mức giá'], ['area', 'Khu vực'], ['tag', 'Loại món'], ['look', 'Kiểu quán'], ['drink', 'Đồ uống, đồ ăn kèm'], ['mine', 'Đánh giá của tôi']]
+    .filter(([id]) => id === 'dist' ? here : id === 'mine' ? items.some(x => x.stars) : id === 'area' || id === 'cost' || !!CAFES[id] === (kind === 'cafe'));
   $('groups').replaceChildren(...groups.flatMap(([id, title]) => {
     const parts = choices(id, title);
     if (id === 'tag') { const box = el('div', ''); box.id = 'subBox'; parts.push(box); }
@@ -887,7 +927,8 @@ $('random').onclick = () => {
   filter();
   if (!found.length) return;
   const saved = kind === 'thu' ? found : found.filter(x => !x.ll);
-  pool = saved.length ? saved : found; pack = pool.slice();
+  const close = here && !$('dist').value ? (saved.length ? saved : found).filter(x => kmOf(x) <= 3) : []; // near me: within 3 km
+  pool = close.length ? close : saved.length ? saved : found; pack = pool.slice();
   open($('deck'));
   deal();
   $('take').focus({preventScroll: true});
