@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <!-- Raise ui-build on every change: installed apps download this file when the number is higher.
      Raise min-app only when the page needs a newer APK (its versionCode). -->
-<meta name="ui-build" content="23">
+<meta name="ui-build" content="24">
 <meta name="min-app" content="7">
 <title>Ăn gì đây</title>
 <link rel="icon" href="icon-192.png">
@@ -190,7 +190,7 @@ article{scroll-margin-top:68px}
 <div class="sum"><p id="count" role="status">Đang tải...</p><div class="go"><button id="near" aria-pressed="false">Gần tôi</button><button id="random">Chọn ngẫu nhiên</button></div></div>
 <a id="newApk" hidden href="https://github.com/Manh2806/an-gi-day/releases/latest/download/AnGiDay.apk" target="_blank" rel="noopener">Có bản app mới, bấm để tải APK</a>
 <button id="newUi" hidden>Có phiên bản mới, bấm để dùng</button>
-<p id="credit" hidden>Có thêm quán từ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© người đóng góp OpenStreetMap</a></p>
+<p id="credit" hidden>Khoảng cách ước tính theo dữ liệu đường phố <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></p>
 <main id="list"></main>
 <button id="more" hidden>Xem thêm</button>
 <button id="all" hidden>Về danh sách</button>
@@ -211,14 +211,7 @@ const $ = id => document.getElementById(id);
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 let items = [], found = [], shown = 0, updated = '';
 let kind = ['cafe', 'thu'].find(k => k === localStorage.getItem('kind')) || 'an';
-// Places from OpenStreetMap follow the saved ones in both sections.
-let others = [], asked = false;
-const sameAs = x => plain(x.name) + '|' + x.area;
-const listOf = k => {
-  if (k === 'thu') return want.map(w => w.x);
-  const saved = items.filter(x => isKind(x, k)), have = new Set(saved.map(sameAs));
-  return saved.concat(others.filter(x => isKind(x, k) && !have.has(sameAs(x))));
-};
+const listOf = k => k === 'thu' ? want.map(w => w.x) : items.filter(x => isKind(x, k));
 // Places to try, newest first, kept on this phone only. Each holds a copy of the place, so it stays when the list drops it.
 let want = [];
 try { want = JSON.parse(localStorage.getItem('want')) || []; } catch (e) {}
@@ -232,9 +225,9 @@ function keepWant() {
 const onlyOne = (all, link) => { const same = link ? all.filter(x => x.link === link) : []; return same.length === 1 ? same[0] : null; };
 function relink() {
   if (!want.length) return;
-  const all = items.concat(others), byId = new Map(all.map(x => [idOf(x), x]));
+  const byId = new Map(items.map(x => [idOf(x), x]));
   want.forEach(w => {
-    const x = byId.get(w.id) || all.find(x => x.name === w.x.name && (x.link ? x.link === w.x.link : x.ll === w.x.ll)) || onlyOne(all, w.x.link); // renamed since
+    const x = byId.get(w.id) || items.find(x => x.link && x.name === w.x.name && x.link === w.x.link) || onlyOne(items, w.x.link); // renamed since
     if (x) { w.id = idOf(x); w.x = x; }
   });
   keepWant();
@@ -385,7 +378,7 @@ function tierOf(x) {
   return t;
 }
 
-// Where the phone is, while "Gần tôi" is on; it never leaves the phone. Saved places carry a rough pos, map places ll.
+// Where the phone is, while "Gần tôi" is on; it never leaves the phone. Places carry a rough pos; ll is on map places saved before build 24.
 let here = null, appVer = 0;
 function kmOf(x) {
   const [a, b] = (x.pos || x.ll || '').split(',').map(Number);
@@ -484,7 +477,6 @@ function card(x) {
   if (here && !x.ll) act.append(btn('Chỉ đường', 'https://maps.google.com/maps?daddr=' + encodeURIComponent(queryOf(x))));
   if (x.link.startsWith('https://')) act.append(btn(x.link.includes('threads.com') ? 'Threads' : x.link.includes('instagram.com') ? 'Instagram' : 'TikTok', x.link));
   if (x.hours) top.append(el('p', 'Giờ mở cửa: ' + x.hours, 'note'));
-  if (x.ll) top.append(el('p', 'Từ OpenStreetMap', 'note'));
   c.append(top, saveButton(x));
   const w = wantOf(x);
   if (w && kind === 'thu') {
@@ -496,7 +488,7 @@ function card(x) {
     c.append(memo);
   } else if (w && w.note) top.append(el('p', 'Ghi chú: ' + w.note, 'review'));
   c.append(act);
-  // Places from OpenStreetMap have no video or photos: they open on a map instead.
+  // Map places saved under "Muốn thử" before build 24 have no video or photos: they open on a map instead.
   if (x.ll) {
     expandable(c, top, act, 'Bản đồ', box => {
       const f = el('iframe', '', 'map wait'), go = el('div', '', 'act');
@@ -559,6 +551,7 @@ function show(list) {
 }
 const mealNow = () => kind === 'an' ? meal : '';
 function filter() {
+  $('credit').hidden = !here; // the distances come from its street data
   fillSub();
   const a = $('area').value, s = $('sub').value, t = s && !s.endsWith('khác') ? s : $('tag').value, m = mealNow();
   const look = $('look').value, style = look && 'cafe ' + (look === 'Quán chuỗi' ? '' : look.split(/, | \(/)[0].toLowerCase());
@@ -634,7 +627,6 @@ function tally() {
 // Counts and filter choices follow the section you are on.
 function scope() {
   const mine = listOf(kind);
-  $('credit').hidden = !others.length;
   slide('.kinds', 'kind', kind);
   tally();
   options($('area'), 'Mọi khu vực', mine.map(x => x.area));
@@ -661,26 +653,6 @@ document.querySelectorAll('.meals button').forEach(b => b.onclick = () => {
   scrollTo(0, 0);
   arrive();
 });
-function useOthers(d) {
-  if (!Array.isArray(d.items) || !d.items.length) throw new Error('bad data');
-  others = d.items;
-  relink();
-  scope();
-}
-async function loadOthers() {
-  if (!others.length) {
-    try { useOthers(JSON.parse(localStorage.getItem('osm'))); } catch (e) {}
-  }
-  if (asked) return;
-  asked = true;
-  try {
-    const d = await getJson((await newestData()).replace('data.json', 'osm.json'));
-    if (JSON.stringify(d.items) !== JSON.stringify(others)) useOthers(d);
-    try { localStorage.setItem('osm', JSON.stringify(d)); } catch (e) {}
-  } catch (e) {
-    asked = false; // offline: the saved places still show, try again on the next update
-  }
-}
 let current = '';
 async function load(manual) {
   if (manual) $('count').textContent = 'Đang cập nhật...';
@@ -746,7 +718,7 @@ $('near').onclick = () => {
   }, e => fail(e.code === 1 ? 'Chưa được phép dùng vị trí. Vào Cài đặt, mục Ứng dụng, Ăn gì đây, Quyền, bật Vị trí.' : off),
   {enableHighAccuracy: true, timeout: 20000, maximumAge: 60000});
 };
-$('reload').onclick = async () => { await load(true); asked = false; await loadOthers(); checkUi(true); };
+$('reload').onclick = async () => { await load(true); checkUi(true); };
 $('newUi').onclick = () => location.reload();
 
 // Sheets sit in the history, so the phone's Back button closes them (APK 1.15 and later).
@@ -941,8 +913,8 @@ $('deck').addEventListener('keydown', e => {
 });
 $('all').onclick = () => { filter(); scrollTo(0, 0); arrive(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(false); checkUi(false); } });
-['gkey', 'usage', 'placeIds', 'demoKey', 'starUse'].forEach(k => localStorage.removeItem(k)); // from older versions
-start().then(loadOthers);
+['gkey', 'usage', 'placeIds', 'demoKey', 'starUse', 'osm'].forEach(k => localStorage.removeItem(k)); // from older versions
+start();
 checkUi(false);
 </script>
 </body>

@@ -15,7 +15,7 @@ from statistics import median
 
 HERE = Path(__file__).resolve().parent
 CACHE = HERE / 'geo-streets.json'
-PLACES = HERE / 'app' / 'osm.json'
+PLACES = HERE / 'geo-places.json'  # known places with true positions, local only
 QUERY = ('[out:json][timeout:240];area["ISO3166-2"="VN-HN"]->.a;'
          'way["highway"]["name"](area.a);out tags center;'
          'nwr["addr:housenumber"]["addr:street"](area.a);out tags center;')

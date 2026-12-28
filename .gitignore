@@ -1,7 +1,6 @@
 *
 !.gitignore
 !/export.py
-!/osm.py
 !/geo.py
 !/dong-bo.py
 !/photos/
